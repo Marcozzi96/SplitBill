@@ -174,11 +174,11 @@ Query params: `page` (default 0), `size` (default 20). Risposta `Page<T>`:
 
 | DTO | Campi |
 |-----|-------|
-| `UserDTO` | `{ userId: number, username: string, email: string, hasPassword: boolean, deleted: boolean }` — utenti eliminati: `username: "UtenteEliminato"`, `email: null`, `deleted: true` |
+| `UserDTO` | `{ userId: number, username: string, email: string, hasPassword: boolean, deleted: boolean, guest: boolean }` — utenti eliminati: `username: "UtenteEliminato"`, `email: null`, `deleted: true`; ospiti senza account: `guest: true`, `email: null` |
 | `AuthResponse` | `{ token: string, user: UserDTO }` |
 | `GroupDTO` | `{ groupId: number, name: string, description: string, creationDate: "YYYY-MM-DD", users?: UserDTO[], bills?: BillDTO[] }` |
-| `GroupMemberDTO` | `{ userId: number, username: string, email: string, role: "ADMIN"\|"MEMBER", dataIngresso: "YYYY-MM-DD", deleted: boolean }` |
-| `BillDTO` | `{ billId: number, description: string, creationDate: "YYYY-MM-DD", amount: number, notes: string, buyer: UserDTO, groupId: number, transactions?: TransactionDTO[] }` |
+| `GroupMemberDTO` | `{ userId: number, username: string, email: string, role: "ADMIN"\|"MEMBER", dataIngresso: "YYYY-MM-DD", deleted: boolean, guest: boolean }` |
+| `BillDTO` | `{ billId: number, description: string, creationDate: "YYYY-MM-DD", amount: number, notes: string, buyer: UserDTO, groupId: number, participants?: UserDTO[], transactions?: TransactionDTO[] }` — `participants` include buyer e debitori, anche nelle spese personali multiple |
 | `TransactionDTO` | `{ transactionId: number, amount: number, userId: number }` |
 | `UserBalanceDTO` | `{ userId: number, username: string, totalPaid: number, totalOwed: number, netBalance: number }` — `netBalance = totalPaid − totalOwed` (positivo = ti devono soldi) |
 | `UserSettlementDTO` | `{ counterparty: UserDTO, amount: number, direction: "DEBT"\|"CREDIT", groupId: number\|null, groupName: string\|null }` — dal punto di vista dell'utente autenticato: `DEBT` = devi `amount` a `counterparty`; `CREDIT` = `counterparty` deve `amount` a te. `groupId`/`groupName` identificano il gruppo del debito; **null = debito personale** (fuori dai gruppi, tipicamente ereditato da un'uscita) |
@@ -227,6 +227,8 @@ Query params: `page` (default 0), `size` (default 20). Risposta `Page<T>`:
 | POST | `/groups/addUsers/{groupId}` | body `number[]` (userId amici) | `GroupDTO` | |
 | DELETE | `/groups/leave/{groupId}` | path | `200` | Uscita soft; se ultimo membro il gruppo è eliminato. **I debiti/crediti dell'uscente si estinguono nel gruppo e diventano personali** (settlement con `groupId` null) |
 | GET | `/groups/{groupId}/members` | path | `GroupMemberDTO[]` | Membri attivi con ruolo |
+| POST | `/groups/{groupId}/guests?name=` | query | `GroupMemberDTO` | Solo admin; crea un ospite senza account, con email null |
+| POST | `/groups/{groupId}/guests/{guestId}/transfer?targetUserId=` | query | `GroupDTO` | Solo admin; trasferisce spese, quote, rimborsi e saldi a un membro registrato attivo e disattiva l'ospite |
 | GET | `/groups/{groupId}/settlement-status` | path | `SettlementDTO[]` | Debiti pendenti netti (al netto di rimborsi e uscite) tra i membri — per dialog eliminazione |
 | GET | `/groups/{groupId}/balance` | path | `UserBalanceDTO` | Saldo dell'utente autenticato nel gruppo |
 | GET | `/groups/{groupId}/settlements` | path | `UserSettlementDTO[]` | "Chi deve a chi" pairwise dal punto di vista dell'utente, nel gruppo |
@@ -236,7 +238,7 @@ Query params: `page` (default 0), `size` (default 20). Risposta `Page<T>`:
 
 | Metodo | Path | Input | Output | Note |
 |--------|------|-------|--------|------|
-| POST | `/bills/new?description=&amount=&notes=&groupId=&buyerId=` | query + body `{ "userId": importo, ... }` | `BillDTO` | Somma debiti **= amount esatto**; il buyer può essere tra i debitori; 400 dati non validi. **`groupId` opzionale**: senza gruppo la spesa è personale (tra amici) e i debitori devono essere amici del buyer. **`buyerId` opzionale** ("Pagato da"): default l'utente autenticato |
+| POST | `/bills/new?description=&amount=&notes=&groupId=&buyerId=` | query + body `{ "userId": importo, ... }` | `BillDTO` | Somma debiti **= amount esatto**; il buyer può essere tra i debitori; 400 dati non validi. **`groupId` opzionale**: senza gruppo la spesa è personale tra due o più partecipanti, chi crea deve esserne coinvolto e i debitori devono essere amici del buyer. **`buyerId` opzionale** ("Pagato da"): default l'utente autenticato |
 | GET | `/bills/group/{groupId}?page=&size=` | paginata | `Page<BillDTO>` | Solo membri del gruppo; dalla più recente |
 | GET | `/bills/getMyBills?page=&size=` | paginata | `Page<BillDTO>` | Spese in cui l'utente è coinvolto; dalla più recente |
 | GET | `/bills/getWhereImBuyer?page=&size=` | paginata | `Page<BillDTO>` | Spese pagate dall'utente; dalla più recente |

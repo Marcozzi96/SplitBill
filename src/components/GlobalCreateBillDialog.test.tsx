@@ -32,12 +32,19 @@ function mockApi() {
   mockedGet.mockImplementation((url: string) => {
     if (url === '/groups')
       return Promise.resolve({
-        data: { content: [{ groupId: 5, name: 'Vacanze' }], totalPages: 1, number: 0 },
+        data: {
+          content: [{ groupId: 5, name: 'Vacanze' }],
+          totalPages: 1,
+          number: 0,
+        },
       })
     if (url === '/user/getFriends')
       return Promise.resolve({
         data: {
-          content: [{ userId: 2, username: 'luigi', email: 'luigi@example.com' }],
+          content: [
+            { userId: 2, username: 'luigi', email: 'luigi@example.com' },
+            { userId: 3, username: 'anna', email: 'anna@example.com' },
+          ],
           totalPages: 1,
           number: 0,
         },
@@ -50,12 +57,17 @@ function mockApi() {
         ],
       })
     if (url === '/shopping-items/group/5')
-      return Promise.resolve({ data: { content: [], totalPages: 0, number: 0 } })
+      return Promise.resolve({
+        data: { content: [], totalPages: 0, number: 0 },
+      })
     return Promise.reject(new Error(`GET non mockata: ${url}`))
   })
 }
 
-function renderDialog(props?: { defaultContext?: string; defaultFriendIds?: number[] }) {
+function renderDialog(props?: {
+  defaultContext?: string
+  defaultFriendIds?: number[]
+}) {
   const queryClient = new QueryClient()
   return render(
     <QueryClientProvider client={queryClient}>
@@ -80,30 +92,38 @@ describe('GlobalCreateBillDialog', () => {
     ).toBeTruthy()
     expect(screen.queryByLabelText('Descrizione')).toBeNull()
 
-    fireEvent.click(screen.getByLabelText('Con chi'))
-    const option = await screen.findByRole('option', { name: /luigi/ })
-    fireEvent.pointerDown(option)
-    fireEvent.click(option)
+    fireEvent.click(await screen.findByRole('checkbox', { name: /luigi/ }))
 
     // Il form appare con me e l'amico come partecipanti preselezionati.
-    expect(await screen.findByLabelText('Partecipa mario')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Pagato da').textContent).toContain('mario (Tu)')
+    expect(await screen.findByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Pagato da').textContent).toContain(
+      'mario (Tu)',
+    )
   }, 10_000)
 
   it('crea una spesa personale senza groupId', async () => {
     mockedPost.mockResolvedValue({ data: { billId: 50 } })
     renderDialog()
 
-    fireEvent.click(screen.getByLabelText('Con chi'))
-    const option = await screen.findByRole('option', { name: /luigi/ })
-    fireEvent.pointerDown(option)
-    fireEvent.click(option)
+    fireEvent.click(await screen.findByRole('checkbox', { name: /luigi/ }))
     await screen.findByLabelText('Descrizione')
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '20' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
@@ -114,31 +134,77 @@ describe('GlobalCreateBillDialog', () => {
     )
   })
 
+  it('crea una spesa personale tra più di due partecipanti', async () => {
+    mockedPost.mockResolvedValue({ data: { billId: 52 } })
+    renderDialog()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: /luigi/ }))
+    fireEvent.click(screen.getByRole('checkbox', { name: /anna/ }))
+    await screen.findByLabelText('Partecipa anna')
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Cena' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '30' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
+
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/bills/new',
+        { 1: 10, 2: 10, 3: 10 },
+        { params: { description: 'Cena', amount: 30, notes: '', buyerId: 1 } },
+      ),
+    )
+  })
+
   it('in contesto gruppo carica i membri e crea la spesa con groupId', async () => {
     mockedPost.mockResolvedValue({ data: { billId: 51 } })
     renderDialog()
 
     // Attende che i gruppi siano caricati: senza la voce nel menu il click è impossibile.
     fireEvent.click(screen.getByLabelText('Contesto'))
-    const groupOption = await screen.findByRole('option', { name: 'Gruppo: Vacanze' })
+    const groupOption = await screen.findByRole('option', {
+      name: 'Gruppo: Vacanze',
+    })
     // Base UI committa la voce al click solo dopo un pointerDown sulla stessa.
     fireEvent.pointerDown(groupOption)
     fireEvent.click(groupOption)
 
     // Membri del gruppo caricati dal backend.
-    expect(await screen.findByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
+    expect(await screen.findByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
     expect(mockedGet).toHaveBeenCalledWith('/groups/5/members')
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Cena' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Cena' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '100' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
         '/bills/new',
         { 1: 50, 2: 50 },
-        { params: { description: 'Cena', amount: 100, notes: '', groupId: 5, buyerId: 1 } },
+        {
+          params: {
+            description: 'Cena',
+            amount: 100,
+            notes: '',
+            groupId: 5,
+            buyerId: 1,
+          },
+        },
       ),
     )
   })
@@ -147,17 +213,22 @@ describe('GlobalCreateBillDialog', () => {
     mockedPost.mockResolvedValue({ data: { billId: 50 } })
     renderDialog()
 
-    fireEvent.click(screen.getByLabelText('Con chi'))
-    const option = await screen.findByRole('option', { name: /luigi/ })
-    fireEvent.pointerDown(option)
-    fireEvent.click(option)
+    fireEvent.click(await screen.findByRole('checkbox', { name: /luigi/ }))
     await screen.findByLabelText('Descrizione')
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '20' },
+    })
     // Solo l'amico è debitore: il buyer (io) ha quota 0.
-    fireEvent.change(screen.getByLabelText('Quota luigi'), { target: { value: '20' } })
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.change(screen.getByLabelText('Quota luigi'), {
+      target: { value: '20' },
+    })
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
@@ -173,19 +244,32 @@ describe('GlobalCreateBillDialog', () => {
     renderDialog({ defaultFriendIds: [2] })
 
     expect(await screen.findByLabelText('Descrizione')).toBeTruthy()
-    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
-    expect(screen.queryByText('Seleziona almeno un amico per continuare.')).toBeNull()
+    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(
+      screen.queryByText('Seleziona almeno un amico per continuare.'),
+    ).toBeNull()
   })
 
   // FAB contestuale dal dettaglio gruppo: contesto gruppo già impostato.
   it('con defaultContext preseleziona il gruppo e carica i suoi membri', async () => {
     renderDialog({ defaultContext: '5' })
 
-    expect(await screen.findByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
+    expect(await screen.findByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
     expect(mockedGet).toHaveBeenCalledWith('/groups/5/members')
     await waitFor(() =>
-      expect(screen.getByLabelText('Contesto').textContent).toContain('Gruppo: Vacanze'),
+      expect(screen.getByLabelText('Contesto').textContent).toContain(
+        'Gruppo: Vacanze',
+      ),
     )
   })
 })

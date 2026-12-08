@@ -21,14 +21,37 @@ const mockedPost = vi.mocked(api.post)
 const mockedPut = vi.mocked(api.put)
 const mockedDelete = vi.mocked(api.delete)
 
-const group = { groupId: 5, name: 'Vacanze', description: 'Viaggio estivo', creationDate: '2026-08-01' }
+const group = {
+  groupId: 5,
+  name: 'Vacanze',
+  description: 'Viaggio estivo',
+  creationDate: '2026-08-01',
+}
 
 const members = [
-  { userId: 1, username: 'mario', email: 'mario@example.com', role: 'ADMIN', dataIngresso: '2026-08-01' },
-  { userId: 2, username: 'luigi', email: 'luigi@example.com', role: 'MEMBER', dataIngresso: '2026-08-02' },
+  {
+    userId: 1,
+    username: 'mario',
+    email: 'mario@example.com',
+    role: 'ADMIN',
+    dataIngresso: '2026-08-01',
+  },
+  {
+    userId: 2,
+    username: 'luigi',
+    email: 'luigi@example.com',
+    role: 'MEMBER',
+    dataIngresso: '2026-08-02',
+  },
 ]
 
-const balance = { userId: 1, username: 'mario', totalPaid: 0, totalOwed: 0, netBalance: 0 }
+const balance = {
+  userId: 1,
+  username: 'mario',
+  totalPaid: 0,
+  totalOwed: 0,
+  netBalance: 0,
+}
 
 function mockApi({
   membersData = members,
@@ -51,22 +74,33 @@ function mockApi({
 } = {}) {
   mockedGet.mockImplementation((url: string) => {
     if (url === '/groups/5') return Promise.resolve({ data: group })
-    if (url === '/groups/5/members') return Promise.resolve({ data: membersData })
-    if (url === '/groups/5/settlement-status') return Promise.resolve({ data: settlements })
-    if (url === '/groups/5/balance') return Promise.resolve({ data: balanceData })
-    if (url === '/groups/5/simplified-settlements') return Promise.resolve({ data: groupSettlements })
+    if (url === '/groups/5/members')
+      return Promise.resolve({ data: membersData })
+    if (url === '/groups/5/settlement-status')
+      return Promise.resolve({ data: settlements })
+    if (url === '/groups/5/balance')
+      return Promise.resolve({ data: balanceData })
+    if (url === '/groups/5/simplified-settlements')
+      return Promise.resolve({ data: groupSettlements })
     if (url === '/user/getFriends') return Promise.resolve({ data: friends })
     if (url === '/bills/group/5') return Promise.resolve({ data: bills })
-    if (url === '/shopping-items/group/5') return Promise.resolve({ data: shoppingItems })
+    if (url === '/shopping-items/group/5')
+      return Promise.resolve({ data: shoppingItems })
     if (url === '/payments') return Promise.resolve({ data: payments })
     return Promise.reject(new Error(`GET non mockata: ${url}`))
   })
 }
 
 function renderDetail(currentUserId = 1) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
   const authValue = {
-    user: { userId: currentUserId, username: 'mario', email: 'mario@example.com' },
+    user: {
+      userId: currentUserId,
+      username: 'mario',
+      email: 'mario@example.com',
+    },
     token: 'token',
     isLoading: false,
     isError: false,
@@ -114,7 +148,9 @@ describe('GroupDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Modifica gruppo' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Esci dal gruppo' })).toBeTruthy()
     // La lista della spesa è visibile a tutti i membri.
-    expect(screen.getByRole('button', { name: /Lista della spesa/ })).toBeTruthy()
+    expect(
+      screen.getByRole('button', { name: /Lista della spesa/ }),
+    ).toBeTruthy()
   })
 
   it('apre la lista della spesa del gruppo', async () => {
@@ -130,7 +166,9 @@ describe('GroupDetailPage', () => {
 
     await screen.findByRole('heading', { name: 'Vacanze' })
     // Il pulsante sotto "Visualizza membri" mostra il numero di elementi in lista.
-    fireEvent.click(await screen.findByRole('button', { name: 'Lista della spesa (1)' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Lista della spesa (1)' }),
+    )
 
     expect(await screen.findByText('Latte')).toBeTruthy()
   })
@@ -139,8 +177,12 @@ describe('GroupDetailPage', () => {
     mockedPut.mockResolvedValue({ data: group })
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Modifica gruppo' }))
-    fireEvent.change(screen.getByLabelText('Nome'), { target: { value: 'Vacanze 2026' } })
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Modifica gruppo' }),
+    )
+    fireEvent.change(screen.getByLabelText('Nome'), {
+      target: { value: 'Vacanze 2026' },
+    })
     fireEvent.submit(document.querySelector('form')!)
 
     await waitFor(() =>
@@ -161,12 +203,87 @@ describe('GroupDetailPage', () => {
     mockedPost.mockResolvedValue({ data: group })
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: /Visualizza membri/ }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Aggiungi' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Visualizza membri/ }),
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Aggiungi amici' }),
+    )
     fireEvent.click(await screen.findByRole('checkbox'))
     fireEvent.submit(document.querySelector('form')!)
 
-    await waitFor(() => expect(mockedPost).toHaveBeenCalledWith('/groups/addUsers/5', [9]))
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith('/groups/addUsers/5', [9]),
+    )
+  })
+
+  it('aggiunge un ospite senza richiedere email o account', async () => {
+    mockedPost.mockResolvedValue({
+      data: { userId: 3, username: 'anna', guest: true },
+    })
+    renderDetail()
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Visualizza membri/ }),
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Aggiungi ospite' }),
+    )
+    fireEvent.change(await screen.findByLabelText('Nome'), {
+      target: { value: 'anna' },
+    })
+    fireEvent.submit(document.querySelector('#addGuestForm')!)
+
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith('/groups/5/guests', null, {
+        params: { name: 'anna' },
+      }),
+    )
+  })
+
+  it('trasferisce un ospite a un membro registrato', async () => {
+    mockApi({
+      membersData: [
+        ...members,
+        {
+          userId: 3,
+          username: 'anna',
+          email: null,
+          role: 'MEMBER',
+          guest: true,
+        },
+      ],
+    })
+    mockedPost.mockResolvedValue({ data: group })
+    renderDetail()
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Visualizza membri/ }),
+    )
+    expect(await screen.findByText('Ospite')).toBeTruthy()
+    expect(
+      screen.queryByRole('button', {
+        name: 'Invia richiesta di amicizia a anna',
+      }),
+    ).toBeNull()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Trasferisci ospite anna' }),
+    )
+    fireEvent.click(await screen.findByLabelText('Trasferisci a'))
+    const option = await screen.findByRole('option', { name: 'luigi' })
+    fireEvent.pointerDown(option)
+    fireEvent.click(option)
+    fireEvent.submit(document.querySelector('#transferGuestForm')!)
+
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith(
+        '/groups/5/guests/3/transfer',
+        null,
+        {
+          params: { targetUserId: 2 },
+        },
+      ),
+    )
   })
 
   it('al 409 mostra i debiti pendenti e riprova con force=true', async () => {
@@ -180,23 +297,34 @@ describe('GroupDetailPage', () => {
       ],
     })
     mockedDelete
-      .mockRejectedValueOnce({ isAxiosError: true, response: { status: 409, data: {} } })
+      .mockRejectedValueOnce({
+        isAxiosError: true,
+        response: { status: 409, data: {} },
+      })
       .mockResolvedValueOnce({ data: {} })
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Elimina gruppo' }))
-    expect(screen.getByText(/rimuoverà spese, rimborsi e saldi del gruppo/)).toBeTruthy()
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Elimina gruppo' }),
+    )
+    expect(
+      screen.getByText(/rimuoverà spese, rimborsi e saldi del gruppo/),
+    ).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
 
     // Dopo il 409 vengono caricati e mostrati i debiti pendenti.
     await screen.findByText('Elimina comunque')
     expect(screen.getByText(/42,50/)).toBeTruthy()
     expect(mockedGet).toHaveBeenCalledWith('/groups/5/settlement-status')
-    expect(mockedDelete).toHaveBeenCalledWith('/groups/5', { params: { force: false } })
+    expect(mockedDelete).toHaveBeenCalledWith('/groups/5', {
+      params: { force: false },
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Elimina comunque' }))
     await waitFor(() =>
-      expect(mockedDelete).toHaveBeenCalledWith('/groups/5', { params: { force: true } }),
+      expect(mockedDelete).toHaveBeenCalledWith('/groups/5', {
+        params: { force: true },
+      }),
     )
     await screen.findByText('Lista gruppi')
   })
@@ -205,10 +333,14 @@ describe('GroupDetailPage', () => {
     mockedDelete.mockResolvedValue({ data: {} })
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Esci dal gruppo' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Esci dal gruppo' }),
+    )
     fireEvent.click(await screen.findByRole('button', { name: 'Esci' }))
 
-    await waitFor(() => expect(mockedDelete).toHaveBeenCalledWith('/groups/leave/5'))
+    await waitFor(() =>
+      expect(mockedDelete).toHaveBeenCalledWith('/groups/leave/5'),
+    )
     await screen.findByText('Lista gruppi')
   })
 
@@ -234,7 +366,8 @@ describe('GroupDetailPage', () => {
     await screen.findByText('Cena')
     expect(
       screen.getByText(
-        (_, el) => el?.tagName === 'P' && /Pagata da mario/.test(el.textContent ?? ''),
+        (_, el) =>
+          el?.tagName === 'P' && /Pagata da mario/.test(el.textContent ?? ''),
       ),
     ).toBeTruthy()
     expect(screen.getByText(/50,00/)).toBeTruthy()
@@ -284,20 +417,42 @@ describe('GroupDetailPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Nuova spesa' }))
 
-    expect(await screen.findByLabelText('Partecipa mario')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Pagato da').textContent).toContain('mario (Tu)')
+    expect(await screen.findByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Pagato da').textContent).toContain(
+      'mario (Tu)',
+    )
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Cena' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Cena' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '100' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
         '/bills/new',
         { 1: 50, 2: 50 },
-        { params: { description: 'Cena', amount: 100, notes: '', groupId: 5, buyerId: 1 } },
+        {
+          params: {
+            description: 'Cena',
+            amount: 100,
+            notes: '',
+            groupId: 5,
+            buyerId: 1,
+          },
+        },
       ),
     )
   })
@@ -311,16 +466,30 @@ describe('GroupDetailPage', () => {
     await screen.findByLabelText('Partecipa luigi')
     fireEvent.click(screen.getByLabelText('Partecipa luigi'))
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Cena' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '100' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Cena' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '100' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
         '/bills/new',
         { 1: 100 },
-        { params: { description: 'Cena', amount: 100, notes: '', groupId: 5, buyerId: 1 } },
+        {
+          params: {
+            description: 'Cena',
+            amount: 100,
+            notes: '',
+            groupId: 5,
+            buyerId: 1,
+          },
+        },
       ),
     )
   })
@@ -330,17 +499,30 @@ describe('GroupDetailPage', () => {
     mockedPut.mockResolvedValue({ data: bill })
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Modifica Cena' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Modifica Cena' }),
+    )
 
     // Il form è precompilato dalla spesa: cambio solo la descrizione.
     const dialog = document.querySelector('[data-slot="dialog-content"]')!
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Cena sushi' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Cena sushi' },
+    })
     fireEvent.submit(dialog.querySelector('form')!)
 
     await waitFor(() =>
-      expect(mockedPut).toHaveBeenCalledWith('/bills/9', { 2: 50 }, {
-        params: { description: 'Cena sushi', amount: 50, notes: 'Pizzeria', buyerId: 1 },
-      }),
+      expect(mockedPut).toHaveBeenCalledWith(
+        '/bills/9',
+        { 2: 50 },
+        {
+          params: {
+            description: 'Cena sushi',
+            amount: 50,
+            notes: 'Pizzeria',
+            buyerId: 1,
+          },
+        },
+      ),
     )
   })
 
@@ -357,31 +539,60 @@ describe('GroupDetailPage', () => {
     mockedPut.mockResolvedValue({ data: billWithFormer })
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Modifica Cena' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Modifica Cena' }),
+    )
 
-    expect(await screen.findByLabelText('Partecipa anna')).toHaveProperty('disabled', true)
+    expect(await screen.findByLabelText('Partecipa anna')).toHaveProperty(
+      'disabled',
+      true,
+    )
     expect(screen.getByLabelText('Quota anna')).toHaveProperty('value', '50,00')
     expect(screen.getByLabelText('Quota anna')).toHaveProperty('disabled', true)
-    expect(screen.getByLabelText('Importo (€)')).toHaveProperty('disabled', true)
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Cena corretta' } })
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    expect(screen.getByLabelText('Importo (€)')).toHaveProperty(
+      'disabled',
+      true,
+    )
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Cena corretta' },
+    })
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
-      expect(mockedPut).toHaveBeenCalledWith('/bills/9', { 3: 50 }, {
-        params: { description: 'Cena corretta', amount: 50, notes: 'Pizzeria', buyerId: 1 },
-      }),
+      expect(mockedPut).toHaveBeenCalledWith(
+        '/bills/9',
+        { 3: 50 },
+        {
+          params: {
+            description: 'Cena corretta',
+            amount: 50,
+            notes: 'Pizzeria',
+            buyerId: 1,
+          },
+        },
+      ),
     )
   })
 
   it('non consente eliminazione di una spesa con un ex membro', async () => {
-    const billWithFormer = { ...bill, formerParticipants: [{ userId: 2, username: 'luigi' }] }
+    const billWithFormer = {
+      ...bill,
+      formerParticipants: [{ userId: 2, username: 'luigi' }],
+    }
     mockApi({ bills: { content: [billWithFormer], totalPages: 1, number: 0 } })
     renderDetail()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Elimina Cena' }))
 
-    expect(await screen.findByText(/saldi già trasferiti degli ex membri/)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Elimina' })).toHaveProperty('disabled', true)
+    expect(
+      await screen.findByText(/saldi già trasferiti degli ex membri/),
+    ).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Elimina' })).toHaveProperty(
+      'disabled',
+      true,
+    )
     expect(mockedDelete).not.toHaveBeenCalledWith('/bills/9')
   })
 
@@ -389,9 +600,15 @@ describe('GroupDetailPage', () => {
     mockApi({ bills: { content: [bill], totalPages: 1, number: 0 } })
     renderDetail()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Modifica Cena' }))
-    fireEvent.change(screen.getByLabelText('Quota luigi'), { target: { value: '40' } })
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Modifica Cena' }),
+    )
+    fireEvent.change(screen.getByLabelText('Quota luigi'), {
+      target: { value: '40' },
+    })
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await screen.findByText(/non pareggia l'importo/)
     expect(mockedPut).not.toHaveBeenCalled()
@@ -399,7 +616,13 @@ describe('GroupDetailPage', () => {
 
   it('mostra saldo e settlement semplificati del gruppo e rimborsa passando il groupId', async () => {
     mockApi({
-      balanceData: { userId: 1, username: 'mario', totalPaid: 10, totalOwed: 30, netBalance: -20 },
+      balanceData: {
+        userId: 1,
+        username: 'mario',
+        totalPaid: 10,
+        totalOwed: 30,
+        netBalance: -20,
+      },
       groupSettlements: [
         {
           debtor: { userId: 1, username: 'mario' },
@@ -416,13 +639,22 @@ describe('GroupDetailPage', () => {
     expect(screen.getByText('-20,00 €')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Dettagli (1)' }))
     expect(
-      await screen.findByText((_, element) => element?.tagName === 'P' && element?.textContent?.replace(/\s+/g, ' ') === 'Devi 20,00 € a luigi'),
+      await screen.findByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element?.textContent?.replace(/\s+/g, ' ') === 'Devi 20,00 € a luigi',
+      ),
     ).toBeTruthy()
     fireEvent.click(await screen.findByRole('button', { name: 'Rimborsa' }))
 
     // Importo pre-compilato al massimo del debito; groupId passato al backend.
-    expect(await screen.findByLabelText('Importo (€)')).toHaveProperty('value', '20,00')
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    expect(await screen.findByLabelText('Importo (€)')).toHaveProperty(
+      'value',
+      '20,00',
+    )
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith('/payments', null, {
@@ -473,7 +705,12 @@ describe('GroupDetailPage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Dettagli (1)' }))
     expect(
-      await screen.findByText((_, element) => element?.tagName === 'P' && element?.textContent?.replace(/\s+/g, ' ') === 'luigi ti deve 14,26 €'),
+      await screen.findByText(
+        (_, element) =>
+          element?.tagName === 'P' &&
+          element?.textContent?.replace(/\s+/g, ' ') ===
+            'luigi ti deve 14,26 €',
+      ),
     ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Rimborsa' })).toBeNull()
   })
@@ -492,8 +729,12 @@ describe('GroupDetailPage', () => {
     renderDetail()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Dettagli (1)' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Utente eliminato' }))
-    fireEvent.click(await screen.findByRole('button', { name: 'Dimentica il debito' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Utente eliminato' }),
+    )
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Dimentica il debito' }),
+    )
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith('/payments/forgive', null, {
@@ -516,7 +757,9 @@ describe('GroupDetailPage', () => {
     await screen.findByRole('button', { name: 'Riprova' })
     fail = false
     fireEvent.click(screen.getByRole('button', { name: 'Riprova' }))
-    expect(await screen.findByRole('button', { name: 'Dettagli (0)' })).toBeTruthy()
+    expect(
+      await screen.findByRole('button', { name: 'Dettagli (0)' }),
+    ).toBeTruthy()
   })
 
   it('nel tab Rimborsi mostra tutti i rimborsi del gruppo, anche tra altri membri', async () => {
@@ -557,9 +800,14 @@ describe('GroupDetailPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Rimborsi' }))
 
     const textIs = (text: string) => (_: string, el: Element | null) =>
-      el?.tagName === 'P' && el.textContent?.replace(/\s+/g, ' ').trim() === text
-    expect(await screen.findByText(textIs('Hai rimborsato 10,00 € a luigi'))).toBeTruthy()
-    expect(screen.getByText(textIs('luigi ha rimborsato 8,00 € a anna'))).toBeTruthy()
+      el?.tagName === 'P' &&
+      el.textContent?.replace(/\s+/g, ' ').trim() === text
+    expect(
+      await screen.findByText(textIs('Hai rimborsato 10,00 € a luigi')),
+    ).toBeTruthy()
+    expect(
+      screen.getByText(textIs('luigi ha rimborsato 8,00 € a anna')),
+    ).toBeTruthy()
     expect(mockedGet).toHaveBeenCalledWith('/payments', {
       params: { page: 0, size: 20, groupId: 5 },
     })

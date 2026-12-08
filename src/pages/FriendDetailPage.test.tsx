@@ -111,8 +111,10 @@ function renderPage(entry = '/friends/2') {
 beforeEach(() => {
   vi.clearAllMocks()
   mockedGet.mockImplementation((url: string) => {
-    if (url === '/user/getFriends') return Promise.resolve({ data: friendsPage })
-    if (url === '/bills/getMyPersonalBills') return Promise.resolve({ data: personalBills })
+    if (url === '/user/getFriends')
+      return Promise.resolve({ data: friendsPage })
+    if (url === '/bills/getMyPersonalBills')
+      return Promise.resolve({ data: personalBills })
     if (url === '/payments') return Promise.resolve({ data: personalPayments })
     return Promise.reject(new Error(`GET non mockata: ${url}`))
   })
@@ -133,9 +135,12 @@ describe('FriendDetailPage', () => {
 
   it('mostra lo stato vuoto se non ci sono spese condivise', async () => {
     mockedGet.mockImplementation((url: string) => {
-      if (url === '/user/getFriends') return Promise.resolve({ data: friendsPage })
+      if (url === '/user/getFriends')
+        return Promise.resolve({ data: friendsPage })
       if (url === '/bills/getMyPersonalBills')
-        return Promise.resolve({ data: { content: [], totalPages: 0, number: 0 } })
+        return Promise.resolve({
+          data: { content: [], totalPages: 0, number: 0 },
+        })
       return Promise.reject(new Error(`GET non mockata: ${url}`))
     })
     renderPage()
@@ -153,9 +158,17 @@ describe('FriendDetailPage', () => {
     expect(screen.getByLabelText('Importo (€)')).toBeTruthy()
     expect(screen.getByLabelText('Pagato da')).toBeTruthy()
     // Di default partecipiamo entrambi e "Pagato da" sono io.
-    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Pagato da').textContent).toContain('mario (Tu)')
+    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Pagato da').textContent).toContain(
+      'mario (Tu)',
+    )
   })
 
   it('crea una spesa personale dal modale, con "Pagato da" l’amico', async () => {
@@ -171,17 +184,32 @@ describe('FriendDetailPage', () => {
     // Base UI committa la voce al click solo dopo un pointerDown sulla stessa.
     fireEvent.pointerDown(buyerOption)
     fireEvent.click(buyerOption)
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Concerto' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '50' } })
-    fireEvent.change(screen.getByLabelText('Quota mario'), { target: { value: '50' } })
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Concerto' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '50' },
+    })
+    fireEvent.change(screen.getByLabelText('Quota mario'), {
+      target: { value: '50' },
+    })
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     // Spesa personale: niente groupId nei params; il buyer (luigi) è incluso con quota 0.
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith(
         '/bills/new',
         { 1: 50, 2: 0 },
-        { params: { description: 'Concerto', amount: 50, notes: '', buyerId: 2 } },
+        {
+          params: {
+            description: 'Concerto',
+            amount: 50,
+            notes: '',
+            buyerId: 2,
+          },
+        },
       ),
     )
   })
@@ -201,23 +229,104 @@ describe('FriendDetailPage', () => {
     mockedPut.mockResolvedValue({ data: {} })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Modifica Pizza' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Modifica Pizza' }),
+    )
 
     // Quote ricostruite dalle transazioni con segno: entrambi selezionati a 10,00.
-    expect(await screen.findByLabelText('Quota luigi')).toHaveProperty('value', '10,00')
-    expect(screen.getByLabelText('Quota mario')).toHaveProperty('value', '10,00')
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty('checked', true)
+    expect(await screen.findByLabelText('Quota luigi')).toHaveProperty(
+      'value',
+      '10,00',
+    )
+    expect(screen.getByLabelText('Quota mario')).toHaveProperty(
+      'value',
+      '10,00',
+    )
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      true,
+    )
     // Il mio nome è marcato con (Tu): riga partecipante + opzione "Pagato da".
     expect(screen.getAllByText('mario (Tu)')).toHaveLength(2)
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza da asporto' } })
-    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza da asporto' },
+    })
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
 
     await waitFor(() =>
-      expect(mockedPut).toHaveBeenCalledWith('/bills/1', { 1: 10, 2: 10 }, {
-        params: { description: 'Pizza da asporto', amount: 20, notes: '', buyerId: 1 },
-      }),
+      expect(mockedPut).toHaveBeenCalledWith(
+        '/bills/1',
+        { 1: 10, 2: 10 },
+        {
+          params: {
+            description: 'Pizza da asporto',
+            amount: 20,
+            notes: '',
+            buyerId: 1,
+          },
+        },
+      ),
+    )
+  })
+
+  it('mantiene tutti i partecipanti nella modifica di una spesa personale multipla', async () => {
+    const multiBill = {
+      billId: 8,
+      description: 'Cena',
+      amount: 30,
+      notes: '',
+      groupId: null,
+      buyer: { userId: 1, username: 'mario' },
+      participants: [
+        { userId: 1, username: 'mario' },
+        { userId: 2, username: 'luigi' },
+        { userId: 3, username: 'anna' },
+      ],
+      transactions: [
+        { userId: 1, amount: 20 },
+        { userId: 2, amount: -10 },
+        { userId: 3, amount: -10 },
+      ],
+      creationDate: '2026-08-10',
+    }
+    mockedGet.mockImplementation((url: string) => {
+      if (url === '/user/getFriends')
+        return Promise.resolve({ data: friendsPage })
+      if (url === '/bills/getMyPersonalBills')
+        return Promise.resolve({
+          data: { content: [multiBill], totalPages: 1, number: 0 },
+        })
+      return Promise.reject(new Error(`GET non mockata: ${url}`))
+    })
+    mockedPut.mockResolvedValue({ data: {} })
+    renderPage()
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Modifica Cena' }),
+    )
+    expect(await screen.findByLabelText('Quota anna')).toHaveProperty(
+      'value',
+      '10,00',
+    )
+    fireEvent.submit(
+      document.querySelector('[data-slot="dialog-content"] form')!,
+    )
+
+    await waitFor(() =>
+      expect(mockedPut).toHaveBeenCalledWith(
+        '/bills/8',
+        { 1: 10, 2: 10, 3: 10 },
+        {
+          params: { description: 'Cena', amount: 30, notes: '', buyerId: 1 },
+        },
+      ),
     )
   })
 
@@ -225,7 +334,9 @@ describe('FriendDetailPage', () => {
     mockedDelete.mockResolvedValue({ data: {} })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Elimina Pizza' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Elimina Pizza' }),
+    )
     fireEvent.click(await screen.findByRole('button', { name: 'Elimina' }))
 
     await waitFor(() => expect(mockedDelete).toHaveBeenCalledWith('/bills/1'))
@@ -247,7 +358,9 @@ describe('FriendDetailPage', () => {
     mockedDelete.mockResolvedValue({ data: {} })
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Rimuovi amico' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Rimuovi amico' }),
+    )
     fireEvent.click(await screen.findByRole('button', { name: 'Rimuovi' }))
 
     await waitFor(() =>
@@ -261,7 +374,9 @@ describe('FriendDetailPage', () => {
   it('i bottoni modifica/elimina non aprono il dettaglio', async () => {
     renderPage()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Modifica Pizza' }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Modifica Pizza' }),
+    )
 
     // Si apre solo il modale di modifica (campi del form), non quello di dettaglio.
     expect(await screen.findByLabelText('Descrizione')).toBeTruthy()
@@ -281,7 +396,8 @@ describe('FriendDetailPage', () => {
       await screen.findByText(
         (_, el) =>
           el?.tagName === 'P' &&
-          el.textContent?.replace(/\s+/g, ' ').trim() === 'Hai rimborsato 10,00 € a luigi',
+          el.textContent?.replace(/\s+/g, ' ').trim() ===
+            'Hai rimborsato 10,00 € a luigi',
       ),
     ).toBeTruthy()
     expect(mockedGet).toHaveBeenCalledWith('/payments', {
@@ -291,10 +407,14 @@ describe('FriendDetailPage', () => {
 
   it('mostra lo stato vuoto contestuale nel tab Rimborsi', async () => {
     mockedGet.mockImplementation((url: string) => {
-      if (url === '/user/getFriends') return Promise.resolve({ data: friendsPage })
-      if (url === '/bills/getMyPersonalBills') return Promise.resolve({ data: personalBills })
+      if (url === '/user/getFriends')
+        return Promise.resolve({ data: friendsPage })
+      if (url === '/bills/getMyPersonalBills')
+        return Promise.resolve({ data: personalBills })
       if (url === '/payments')
-        return Promise.resolve({ data: { content: [], totalPages: 0, number: 0 } })
+        return Promise.resolve({
+          data: { content: [], totalPages: 0, number: 0 },
+        })
       return Promise.reject(new Error(`GET non mockata: ${url}`))
     })
     renderPage()

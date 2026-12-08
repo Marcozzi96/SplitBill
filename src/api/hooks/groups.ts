@@ -1,4 +1,9 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { api } from '../client'
 import type { components } from '../types'
 
@@ -15,7 +20,11 @@ export function useGroups(page: number) {
   return useQuery({
     queryKey: [...GROUPS_ROOT, 'list', page],
     queryFn: async () =>
-      (await api.get<PageGroupDTO>('/groups', { params: { page, size: PAGE_SIZE } })).data,
+      (
+        await api.get<PageGroupDTO>('/groups', {
+          params: { page, size: PAGE_SIZE },
+        })
+      ).data,
     placeholderData: keepPreviousData,
   })
 }
@@ -30,13 +39,16 @@ export function useGroup(groupId: number) {
 export function useGroupMembers(groupId: number) {
   return useQuery({
     queryKey: [...GROUPS_ROOT, 'members', groupId],
-    queryFn: async () => (await api.get<GroupMemberDTO[]>(`/groups/${groupId}/members`)).data,
+    queryFn: async () =>
+      (await api.get<GroupMemberDTO[]>(`/groups/${groupId}/members`)).data,
   })
 }
 
 // Debiti pendenti tra tutti i membri: caricato on-demand dal dialog di eliminazione (409).
 export async function getGroupSettlementStatus(groupId: number) {
-  return (await api.get<SettlementDTO[]>(`/groups/${groupId}/settlement-status`)).data
+  return (
+    await api.get<SettlementDTO[]>(`/groups/${groupId}/settlement-status`)
+  ).data
 }
 
 function useInvalidateGroups() {
@@ -57,8 +69,11 @@ export function useCreateGroup() {
       description: string
       memberIds: number[]
     }) =>
-      (await api.post<GroupDTO>('/groups/create', memberIds, { params: { name, description } }))
-        .data,
+      (
+        await api.post<GroupDTO>('/groups/create', memberIds, {
+          params: { name, description },
+        })
+      ).data,
     onSuccess: invalidate,
   })
 }
@@ -66,9 +81,18 @@ export function useCreateGroup() {
 export function useUpdateGroup(groupId: number) {
   const invalidate = useInvalidateGroups()
   return useMutation({
-    mutationFn: async ({ name, description }: { name: string; description: string }) =>
-      (await api.put<GroupDTO>(`/groups/${groupId}`, null, { params: { name, description } }))
-        .data,
+    mutationFn: async ({
+      name,
+      description,
+    }: {
+      name: string
+      description: string
+    }) =>
+      (
+        await api.put<GroupDTO>(`/groups/${groupId}`, null, {
+          params: { name, description },
+        })
+      ).data,
     onSuccess: invalidate,
   })
 }
@@ -82,18 +106,68 @@ export function useAddGroupMembers(groupId: number) {
   })
 }
 
+export function useCreateGuest(groupId: number) {
+  const invalidate = useInvalidateGroups()
+  return useMutation({
+    mutationFn: async (name: string) =>
+      (
+        await api.post<GroupMemberDTO>(`/groups/${groupId}/guests`, null, {
+          params: { name },
+        })
+      ).data,
+    onSuccess: invalidate,
+  })
+}
+
+export function useTransferGuest(groupId: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      guestId,
+      targetUserId,
+    }: {
+      guestId: number
+      targetUserId: number
+    }) =>
+      (
+        await api.post<GroupDTO>(
+          `/groups/${groupId}/guests/${guestId}/transfer`,
+          null,
+          {
+            params: { targetUserId },
+          },
+        )
+      ).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: GROUPS_ROOT })
+      queryClient.invalidateQueries({ queryKey: ['bills'] })
+      queryClient.invalidateQueries({ queryKey: ['balance'] })
+      queryClient.invalidateQueries({ queryKey: ['payments'] })
+    },
+  })
+}
+
 export function useDeleteGroup() {
   const queryClient = useQueryClient()
   return useMutation({
     // force=false: il backend risponde 409 se ci sono debiti pendenti;
     // il dialog mostra i debiti e consente il retry con force=true.
-    mutationFn: async ({ groupId, force }: { groupId: number; force: boolean }) =>
-      (await api.delete(`/groups/${groupId}`, { params: { force } })).data,
+    mutationFn: async ({
+      groupId,
+      force,
+    }: {
+      groupId: number
+      force: boolean
+    }) => (await api.delete(`/groups/${groupId}`, { params: { force } })).data,
     onSuccess: (_data, { groupId }) => {
       // Il gruppo non esiste più: rimuovere le query di dettaglio (invalidarle
       // causerebbe refetch immediati e 404 a raffica mentre la pagina è montata).
-      queryClient.removeQueries({ queryKey: [...GROUPS_ROOT, 'detail', groupId] })
-      queryClient.removeQueries({ queryKey: [...GROUPS_ROOT, 'members', groupId] })
+      queryClient.removeQueries({
+        queryKey: [...GROUPS_ROOT, 'detail', groupId],
+      })
+      queryClient.removeQueries({
+        queryKey: [...GROUPS_ROOT, 'members', groupId],
+      })
       queryClient.invalidateQueries({ queryKey: [...GROUPS_ROOT, 'list'] })
     },
   })
@@ -102,11 +176,16 @@ export function useDeleteGroup() {
 export function useLeaveGroup() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (groupId: number) => (await api.delete(`/groups/leave/${groupId}`)).data,
+    mutationFn: async (groupId: number) =>
+      (await api.delete(`/groups/leave/${groupId}`)).data,
     // Come la delete: dopo l'uscita il dettaglio non è più accessibile (404).
     onSuccess: (_data, groupId) => {
-      queryClient.removeQueries({ queryKey: [...GROUPS_ROOT, 'detail', groupId] })
-      queryClient.removeQueries({ queryKey: [...GROUPS_ROOT, 'members', groupId] })
+      queryClient.removeQueries({
+        queryKey: [...GROUPS_ROOT, 'detail', groupId],
+      })
+      queryClient.removeQueries({
+        queryKey: [...GROUPS_ROOT, 'members', groupId],
+      })
       queryClient.invalidateQueries({ queryKey: [...GROUPS_ROOT, 'list'] })
     },
   })

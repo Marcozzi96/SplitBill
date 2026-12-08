@@ -2,7 +2,18 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import axios from 'axios'
-import { ArrowLeft, LoaderCircle, LogOut, Pencil, Plus, ShoppingCart, Trash2, UserPlus, Users } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRightLeft,
+  LoaderCircle,
+  LogOut,
+  Pencil,
+  Plus,
+  ShoppingCart,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -15,30 +26,48 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { Select, SelectItem } from '@/components/ui/select'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import FriendPicker from '@/components/FriendPicker'
 import BillCard from '@/components/BillCard'
 import BillDetailDialog from '@/components/BillDetailDialog'
-import { DeleteBillDialog, EditBillDialog, CreateBillDialog } from '@/components/BillDialogs'
+import {
+  DeleteBillDialog,
+  EditBillDialog,
+  CreateBillDialog,
+} from '@/components/BillDialogs'
 import PaymentsList from '@/components/PaymentsList'
 import ShoppingListDialog from '@/components/ShoppingListDialog'
-import { GroupSettlementList, PaySettlementDialog } from '@/components/SettlementList'
+import {
+  GroupSettlementList,
+  PaySettlementDialog,
+} from '@/components/SettlementList'
 import { netBalanceClass } from '@/lib/money'
 import { useOpenCount, useRetained } from '@/lib/useRetained'
 import { getApiErrorMessage } from '@/api/errors'
 import { useAuth } from '@/auth/auth-context'
 import { useFriends, useSendFriendshipRequest } from '@/api/hooks/friends'
 import { useGroupBills } from '@/api/hooks/bills'
-import { useGroupBalance, useGroupSimplifiedSettlements } from '@/api/hooks/balance'
+import {
+  useGroupBalance,
+  useGroupSimplifiedSettlements,
+} from '@/api/hooks/balance'
 import {
   getGroupSettlementStatus,
   useAddGroupMembers,
+  useCreateGuest,
   useDeleteGroup,
   useGroup,
   useGroupMembers,
   useLeaveGroup,
+  useTransferGuest,
   useUpdateGroup,
 } from '@/api/hooks/groups'
 import { useGroupShoppingItems } from '@/api/hooks/shopping'
@@ -59,7 +88,10 @@ function formatDate(iso?: string) {
 }
 
 function formatEuro(amount?: number) {
-  return (amount ?? 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })
+  return (amount ?? 0).toLocaleString('it-IT', {
+    style: 'currency',
+    currency: 'EUR',
+  })
 }
 
 export default function GroupDetailPage() {
@@ -119,7 +151,9 @@ function GroupDetailBody({
 }) {
   const { user } = useAuth()
   const navigate = useNavigate()
-  const isAdmin = members.some((m) => m.userId === user?.userId && m.role === 'ADMIN')
+  const isAdmin = members.some(
+    (m) => m.userId === user?.userId && m.role === 'ADMIN',
+  )
   const [editOpen, setEditOpen] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -128,7 +162,8 @@ function GroupDetailBody({
   const [membersOpen, setMembersOpen] = useState(false)
   const [shoppingOpen, setShoppingOpen] = useState(false)
   // Conteggio per il pulsante: pagina da 1 elemento, serve solo totalElements.
-  const shoppingCount = useGroupShoppingItems(groupId, 0, undefined, 1).data?.totalElements
+  const shoppingCount = useGroupShoppingItems(groupId, 0, undefined, 1).data
+    ?.totalElements
 
   return (
     <div className="mx-auto flex w-full max-w-lg flex-col gap-4 p-4">
@@ -148,12 +183,22 @@ function GroupDetailBody({
         <CardContent className="flex items-center justify-between gap-2 py-3">
           <div className="flex min-w-0 flex-col items-start gap-1">
             {description && <p className="text-sm">{description}</p>}
-            <p className="text-muted-foreground text-xs">Creato il {formatDate(creationDate)}</p>
-            <Button variant="outline" size="sm" onClick={() => setMembersOpen(true)}>
+            <p className="text-muted-foreground text-xs">
+              Creato il {formatDate(creationDate)}
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setMembersOpen(true)}
+            >
               <Users />
               Visualizza membri ({members.length})
             </Button>
-            <Button variant="outline" size="sm" onClick={() => setShoppingOpen(true)}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShoppingOpen(true)}
+            >
               <ShoppingCart />
               Lista della spesa ({shoppingCount ?? 0})
             </Button>
@@ -200,7 +245,11 @@ function GroupDetailBody({
             <TabsTrigger value="spese">Spese</TabsTrigger>
             <TabsTrigger value="rimborsi">Rimborsi</TabsTrigger>
           </TabsList>
-          <Button variant="outline" size="sm" onClick={() => setCreateBillOpen(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCreateBillOpen(true)}
+          >
             <Plus />
             Nuova spesa
           </Button>
@@ -211,7 +260,10 @@ function GroupDetailBody({
           <GroupBills groupId={groupId} members={members} />
         </TabsContent>
         <TabsContent value="rimborsi" className="pt-4">
-          <PaymentsList groupId={groupId} emptyText="Nessun rimborso nel gruppo ancora." />
+          <PaymentsList
+            groupId={groupId}
+            emptyText="Nessun rimborso nel gruppo ancora."
+          />
         </TabsContent>
       </Tabs>
 
@@ -243,8 +295,16 @@ function GroupDetailBody({
         open={addOpen}
         onOpenChange={setAddOpen}
       />
-      <DeleteGroupDialog groupId={groupId} open={deleteOpen} onOpenChange={setDeleteOpen} />
-      <LeaveGroupDialog groupId={groupId} open={leaveOpen} onOpenChange={setLeaveOpen} />
+      <DeleteGroupDialog
+        groupId={groupId}
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+      />
+      <LeaveGroupDialog
+        groupId={groupId}
+        open={leaveOpen}
+        onOpenChange={setLeaveOpen}
+      />
       <ShoppingListDialog
         groupId={groupId}
         open={shoppingOpen}
@@ -256,7 +316,13 @@ function GroupDetailBody({
 
 // --- Sezione bilancio del gruppo: card con saldo + modale "chi deve a chi" ---
 
-function GroupBalanceSection({ groupId, groupName }: { groupId: number; groupName: string }) {
+function GroupBalanceSection({
+  groupId,
+  groupName,
+}: {
+  groupId: number
+  groupName: string
+}) {
   const balanceQuery = useGroupBalance(groupId)
   const settlementsQuery = useGroupSimplifiedSettlements(groupId)
   const [detailsOpen, setDetailsOpen] = useState(false)
@@ -270,7 +336,9 @@ function GroupBalanceSection({ groupId, groupName }: { groupId: number; groupNam
   }
 
   if (balanceQuery.isError || settlementsQuery.isError) {
-    const error = balanceQuery.isError ? balanceQuery.error : settlementsQuery.error
+    const error = balanceQuery.isError
+      ? balanceQuery.error
+      : settlementsQuery.error
     return (
       <div className="flex flex-col items-center gap-3 py-12 text-center">
         <p className="text-muted-foreground">{getApiErrorMessage(error)}</p>
@@ -296,10 +364,18 @@ function GroupBalanceSection({ groupId, groupName }: { groupId: number; groupNam
       <Card>
         <CardContent className="flex items-center justify-between gap-2 py-3">
           <div className="min-w-0">
-            <p className="text-muted-foreground text-sm">Il tuo saldo nel gruppo</p>
-            <p className={`text-xl font-bold ${netBalanceClass(net)}`}>{formatEuro(net)}</p>
+            <p className="text-muted-foreground text-sm">
+              Il tuo saldo nel gruppo
+            </p>
+            <p className={`text-xl font-bold ${netBalanceClass(net)}`}>
+              {formatEuro(net)}
+            </p>
           </div>
-          <Button variant="outline" size="sm" onClick={() => setDetailsOpen(true)}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setDetailsOpen(true)}
+          >
             Dettagli ({settlements.length})
           </Button>
         </CardContent>
@@ -309,7 +385,9 @@ function GroupBalanceSection({ groupId, groupName }: { groupId: number; groupNam
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Bilancio del gruppo</DialogTitle>
-            <DialogDescription>Chi deve a chi in questo gruppo.</DialogDescription>
+            <DialogDescription>
+              Chi deve a chi in questo gruppo.
+            </DialogDescription>
           </DialogHeader>
           <DialogBody>
             <GroupSettlementsDialogBody
@@ -377,7 +455,13 @@ function MembersDialog({
   onAddClick: () => void
 }) {
   const { user } = useAuth()
-  const [requestTarget, setRequestTarget] = useState<GroupMemberDTO | null>(null)
+  const [requestTarget, setRequestTarget] = useState<GroupMemberDTO | null>(
+    null,
+  )
+  const [addGuestOpen, setAddGuestOpen] = useState(false)
+  const [transferTarget, setTransferTarget] = useState<GroupMemberDTO | null>(
+    null,
+  )
 
   return (
     <>
@@ -390,10 +474,17 @@ function MembersDialog({
           <DialogBody>
             <ul className="flex flex-col gap-2">
               {members.map((member) => (
-                <li key={member.userId} className="flex items-center justify-between gap-2">
+                <li
+                  key={member.userId}
+                  className="flex items-center justify-between gap-2"
+                >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{member.username}</p>
-                    <p className="text-muted-foreground truncate text-sm">{member.email}</p>
+                    {member.email && (
+                      <p className="text-muted-foreground truncate text-sm">
+                        {member.email}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span
@@ -403,10 +494,25 @@ function MembersDialog({
                           : 'bg-muted text-muted-foreground rounded-full px-2 py-1 text-xs'
                       }
                     >
-                      {member.role === 'ADMIN' ? 'Admin' : 'Membro'}
+                      {member.guest
+                        ? 'Ospite'
+                        : member.role === 'ADMIN'
+                          ? 'Admin'
+                          : 'Membro'}
                     </span>
+                    {isAdmin && member.guest && (
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        aria-label={`Trasferisci ospite ${member.username}`}
+                        onClick={() => setTransferTarget(member)}
+                      >
+                        <ArrowRightLeft />
+                      </Button>
+                    )}
                     {member.userId !== user?.userId &&
                       !member.deleted &&
+                      !member.guest &&
                       member.relazione === 'NESSUNA' && (
                         <Button
                           variant="outline"
@@ -423,10 +529,18 @@ function MembersDialog({
             </ul>
           </DialogBody>
           {isAdmin && (
-            <DialogFooter>
+            <DialogFooter className="flex-col sm:flex-col">
               <Button variant="outline" className="w-full" onClick={onAddClick}>
                 <UserPlus />
-                Aggiungi
+                Aggiungi amici
+              </Button>
+              <Button
+                variant="outline"
+                className="w-full"
+                onClick={() => setAddGuestOpen(true)}
+              >
+                <Plus />
+                Aggiungi ospite
               </Button>
             </DialogFooter>
           )}
@@ -442,7 +556,208 @@ function MembersDialog({
           if (!open) setRequestTarget(null)
         }}
       />
+      <AddGuestDialog
+        groupId={groupId}
+        open={addGuestOpen}
+        onOpenChange={setAddGuestOpen}
+      />
+      <TransferGuestDialog
+        guest={transferTarget}
+        members={members}
+        groupId={groupId}
+        open={transferTarget != null}
+        onOpenChange={(open) => {
+          if (!open) setTransferTarget(null)
+        }}
+      />
     </>
+  )
+}
+
+function AddGuestDialog({
+  groupId,
+  open,
+  onOpenChange,
+}: {
+  groupId: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const createMutation = useCreateGuest(groupId)
+  const [name, setName] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    setError(null)
+    createMutation.mutate(name.trim(), {
+      onSuccess: () => {
+        toast.success('Ospite aggiunto')
+        setName('')
+        onOpenChange(false)
+      },
+      onError: (err) => setError(getApiErrorMessage(err)),
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Aggiungi ospite</DialogTitle>
+          <DialogDescription>
+            Crea un partecipante senza account: potrai includerlo subito nelle
+            spese del gruppo.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <form id="addGuestForm" onSubmit={handleSubmit}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="guestName">Nome</FieldLabel>
+                <Input
+                  id="guestName"
+                  required
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </Field>
+              {error && <FieldError>{error}</FieldError>}
+            </FieldGroup>
+          </form>
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            type="submit"
+            form="addGuestForm"
+            className="w-full"
+            disabled={!name.trim() || createMutation.isPending}
+          >
+            {createMutation.isPending
+              ? 'Aggiunta in corso…'
+              : 'Aggiungi ospite'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function TransferGuestDialog({
+  guest,
+  members,
+  groupId,
+  open,
+  onOpenChange,
+}: {
+  guest: GroupMemberDTO | null
+  members: GroupMemberDTO[]
+  groupId: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const active = useRetained(guest)
+  const openCount = useOpenCount(open)
+  if (!active) return null
+  return (
+    <TransferGuestDialogContent
+      key={openCount}
+      guest={active}
+      members={members}
+      groupId={groupId}
+      open={open}
+      onOpenChange={onOpenChange}
+    />
+  )
+}
+
+function TransferGuestDialogContent({
+  guest,
+  members,
+  groupId,
+  open,
+  onOpenChange,
+}: {
+  guest: GroupMemberDTO
+  members: GroupMemberDTO[]
+  groupId: number
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const transferMutation = useTransferGuest(groupId)
+  const [targetUserId, setTargetUserId] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const candidates = members.filter(
+    (member) => !member.guest && !member.deleted,
+  )
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault()
+    if (guest.userId == null || targetUserId == null) return
+    setError(null)
+    transferMutation.mutate(
+      { guestId: guest.userId, targetUserId },
+      {
+        onSuccess: () => {
+          toast.success('Spese e rimborsi trasferiti')
+          onOpenChange(false)
+        },
+        onError: (err) => setError(getApiErrorMessage(err)),
+      },
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Trasferisci {guest.username}</DialogTitle>
+          <DialogDescription>
+            Spese, quote, rimborsi e saldi dell'ospite passeranno al membro
+            selezionato. L'ospite verrà rimosso dal gruppo.
+          </DialogDescription>
+        </DialogHeader>
+        <DialogBody>
+          <form id="transferGuestForm" onSubmit={handleSubmit}>
+            <FieldGroup>
+              <Field>
+                <FieldLabel htmlFor="transferTarget">Trasferisci a</FieldLabel>
+                <Select
+                  id="transferTarget"
+                  value={targetUserId != null ? String(targetUserId) : ''}
+                  onValueChange={(value) =>
+                    setTargetUserId(value ? Number(value) : null)
+                  }
+                >
+                  <SelectItem value="">Scegli un membro</SelectItem>
+                  {candidates.map((member) => (
+                    <SelectItem
+                      key={member.userId}
+                      value={String(member.userId)}
+                    >
+                      {member.username}
+                    </SelectItem>
+                  ))}
+                </Select>
+              </Field>
+              {error && <FieldError>{error}</FieldError>}
+            </FieldGroup>
+          </form>
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            type="submit"
+            form="transferGuestForm"
+            className="w-full"
+            disabled={targetUserId == null || transferMutation.isPending}
+          >
+            {transferMutation.isPending
+              ? 'Trasferimento in corso…'
+              : 'Trasferisci spese'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -507,7 +822,9 @@ function MemberFriendRequestDialogContent({
         onSuccess: () => {
           toast.success('Richiesta di amicizia inviata')
           // Aggiorna "relazione" del membro: il tastino UserPlus sparisce.
-          queryClient.invalidateQueries({ queryKey: ['groups', 'members', groupId] })
+          queryClient.invalidateQueries({
+            queryKey: ['groups', 'members', groupId],
+          })
           onOpenChange(false)
         },
         onError: (err) => setError(getApiErrorMessage(err)),
@@ -528,7 +845,9 @@ function MemberFriendRequestDialogContent({
           <form id="memberFriendRequestForm" onSubmit={handleSubmit}>
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="memberFriendRequestMessage">Messaggio</FieldLabel>
+                <FieldLabel htmlFor="memberFriendRequestMessage">
+                  Messaggio
+                </FieldLabel>
                 <Input
                   id="memberFriendRequestMessage"
                   required
@@ -586,7 +905,9 @@ function GroupBills({
   if (billsQuery.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-12 text-center">
-        <p className="text-muted-foreground">{getApiErrorMessage(billsQuery.error)}</p>
+        <p className="text-muted-foreground">
+          {getApiErrorMessage(billsQuery.error)}
+        </p>
         <Button variant="outline" onClick={() => billsQuery.refetch()}>
           Riprova
         </Button>
@@ -600,7 +921,9 @@ function GroupBills({
   return (
     <>
       {bills.length === 0 ? (
-        <p className="text-muted-foreground py-6 text-center">Nessuna spesa ancora.</p>
+        <p className="text-muted-foreground py-6 text-center">
+          Nessuna spesa ancora.
+        </p>
       ) : (
         <div className="flex flex-col gap-2">
           {bills.map((bill) => (
@@ -731,7 +1054,9 @@ function EditGroupDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Modifica gruppo</DialogTitle>
-          <DialogDescription>Aggiorna nome e descrizione del gruppo.</DialogDescription>
+          <DialogDescription>
+            Aggiorna nome e descrizione del gruppo.
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <form id="editGroupForm" onSubmit={handleSubmit}>
@@ -746,7 +1071,9 @@ function EditGroupDialog({
                 />
               </Field>
               <Field>
-                <FieldLabel htmlFor="editGroupDescription">Descrizione</FieldLabel>
+                <FieldLabel htmlFor="editGroupDescription">
+                  Descrizione
+                </FieldLabel>
                 <Input
                   id="editGroupDescription"
                   value={newDescription}
@@ -791,11 +1118,15 @@ function AddMembersDialog({
   const [error, setError] = useState<string | null>(null)
 
   const memberIds = new Set(members.map((m) => m.userId))
-  const candidates = (friendsQuery.data?.content ?? []).filter((f) => !memberIds.has(f.userId))
+  const candidates = (friendsQuery.data?.content ?? []).filter(
+    (f) => !memberIds.has(f.userId),
+  )
 
   function toggle(userId: number) {
     setSelectedIds((ids) =>
-      ids.includes(userId) ? ids.filter((id) => id !== userId) : [...ids, userId],
+      ids.includes(userId)
+        ? ids.filter((id) => id !== userId)
+        : [...ids, userId],
     )
   }
 
@@ -817,7 +1148,9 @@ function AddMembersDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Aggiungi membri</DialogTitle>
-          <DialogDescription>Seleziona gli amici da aggiungere al gruppo.</DialogDescription>
+          <DialogDescription>
+            Seleziona gli amici da aggiungere al gruppo.
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <form id="addMembersForm" onSubmit={handleSubmit}>
@@ -839,7 +1172,9 @@ function AddMembersDialog({
             className="w-full"
             disabled={selectedIds.length === 0 || addMutation.isPending}
           >
-            {addMutation.isPending ? 'Aggiunta in corso…' : 'Aggiungi al gruppo'}
+            {addMutation.isPending
+              ? 'Aggiunta in corso…'
+              : 'Aggiungi al gruppo'}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -880,7 +1215,11 @@ function DeleteGroupDialog({
         },
         onError: async (err) => {
           // 409: debiti pendenti — li carichiamo e li mostriamo prima del retry forzato.
-          if (!force && axios.isAxiosError(err) && err.response?.status === 409) {
+          if (
+            !force &&
+            axios.isAxiosError(err) &&
+            err.response?.status === 409
+          ) {
             try {
               setDebts(await getGroupSettlementStatus(groupId))
             } catch {
@@ -916,12 +1255,16 @@ function DeleteGroupDialog({
           {debts !== null && (
             <ul className="flex flex-col gap-2">
               {debts.length === 0 && (
-                <li className="text-muted-foreground text-sm">Nessun dettaglio disponibile.</li>
+                <li className="text-muted-foreground text-sm">
+                  Nessun dettaglio disponibile.
+                </li>
               )}
               {debts.map((debt, i) => (
                 <li key={i} className="text-sm">
-                  <span className="font-medium">{debt.debtor?.username}</span> deve{' '}
-                  <span className="font-medium">{formatEuro(debt.amount)}</span> a{' '}
+                  <span className="font-medium">{debt.debtor?.username}</span>{' '}
+                  deve{' '}
+                  <span className="font-medium">{formatEuro(debt.amount)}</span>{' '}
+                  a{' '}
                   <span className="font-medium">{debt.creditor?.username}</span>
                 </li>
               ))}
@@ -990,8 +1333,8 @@ function LeaveGroupDialog({
         <DialogHeader>
           <DialogTitle>Esci dal gruppo</DialogTitle>
           <DialogDescription>
-            Non vedrai più questo gruppo. I tuoi debiti e crediti nel gruppo diventano
-            personali: li troverai nei Bilanci.
+            Non vedrai più questo gruppo. I tuoi debiti e crediti nel gruppo
+            diventano personali: li troverai nei Bilanci.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>{error && <FieldError>{error}</FieldError>}</DialogBody>

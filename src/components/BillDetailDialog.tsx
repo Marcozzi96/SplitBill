@@ -82,15 +82,20 @@ export default function BillDetailDialog({
               aria-hidden
               className={cn(
                 'flex size-12 shrink-0 items-center justify-center rounded-2xl',
-                isGroup ? 'bg-warning/15 text-warning' : 'bg-success/15 text-success',
+                isGroup
+                  ? 'bg-warning/15 text-warning'
+                  : 'bg-success/15 text-success',
               )}
             >
               <Receipt className="size-6" />
             </span>
             <div className="min-w-0">
-              <DialogTitle className="truncate">{active.description}</DialogTitle>
+              <DialogTitle className="truncate">
+                {active.description}
+              </DialogTitle>
               <DialogDescription>
-                {formatDate(active.creationDate)} · {isGroup ? 'Gruppo' : 'Personale'}
+                {formatDate(active.creationDate)} ·{' '}
+                {isGroup ? 'Gruppo' : 'Personale'}
               </DialogDescription>
             </div>
           </div>
@@ -99,7 +104,9 @@ export default function BillDetailDialog({
           <div className="flex flex-col gap-4">
             <div className="bg-muted/60 rounded-2xl px-4 py-5 text-center">
               <p className="text-muted-foreground text-sm">Importo totale</p>
-              <p className="text-3xl font-bold tracking-tight">{formatEuro(active.amount)}</p>
+              <p className="text-3xl font-bold tracking-tight">
+                {formatEuro(active.amount)}
+              </p>
             </div>
             <div className="flex items-center gap-3">
               <InitialAvatar name={active.buyer?.username ?? ''} />
@@ -114,7 +121,9 @@ export default function BillDetailDialog({
                   <StickyNote aria-hidden className="size-4" />
                   Note
                 </p>
-                <p className="mt-1 text-sm whitespace-pre-wrap">{active.notes}</p>
+                <p className="mt-1 text-sm whitespace-pre-wrap">
+                  {active.notes}
+                </p>
               </div>
             )}
             {active.purchasedItems && (
@@ -131,15 +140,23 @@ export default function BillDetailDialog({
                 <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
                   <Users aria-hidden className="size-4" />
                   Quote
-                  <span className="ml-auto">{transactions.length} partecipanti</span>
+                  <span className="ml-auto">
+                    {transactions.length} partecipanti
+                  </span>
                 </p>
                 <ul className="mt-2 flex flex-col">
                   {transactions.map((t, i) => {
-                    const formerName = active.formerParticipants?.find(
+                    const participantName = [
+                      ...(active.formerParticipants ?? []),
+                      ...(active.participants ?? []),
+                    ].find(
                       (participant) => participant.userId === t.userId,
                     )?.username
                     const name =
-                      formerName ?? (t.userId != null ? resolveUsername(t.userId) : 'UtenteEliminato')
+                      participantName ??
+                      (t.userId != null
+                        ? resolveUsername(t.userId)
+                        : 'UtenteEliminato')
                     return (
                       <li
                         key={t.transactionId ?? i}
@@ -147,7 +164,9 @@ export default function BillDetailDialog({
                       >
                         <span className="flex min-w-0 items-center gap-2.5">
                           <InitialAvatar name={name} />
-                          <span className="min-w-0 truncate font-medium">{name}</span>
+                          <span className="min-w-0 truncate font-medium">
+                            {name}
+                          </span>
                         </span>
                         <span className="shrink-0 font-semibold">
                           {formatEuro(shareOf(active, t.userId, t.amount))}
@@ -158,8 +177,12 @@ export default function BillDetailDialog({
                 </ul>
                 <Separator className="my-1" />
                 <div className="flex items-center justify-between text-sm">
-                  <span className="text-muted-foreground">Totale ripartito</span>
-                  <span className="font-semibold">{formatEuro(totalShares)}</span>
+                  <span className="text-muted-foreground">
+                    Totale ripartito
+                  </span>
+                  <span className="font-semibold">
+                    {formatEuro(totalShares)}
+                  </span>
                 </div>
               </div>
             )}

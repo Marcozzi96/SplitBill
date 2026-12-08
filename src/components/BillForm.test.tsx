@@ -79,9 +79,18 @@ describe('BillForm', () => {
   it('di default tutti i partecipanti sono selezionati', () => {
     renderForm()
 
-    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa anna')).toHaveProperty('checked', true)
+    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa anna')).toHaveProperty(
+      'checked',
+      true,
+    )
   })
 
   it('in spesa personale i partecipanti sono sempre selezionati e non deselezionabili', () => {
@@ -98,13 +107,31 @@ describe('BillForm', () => {
     expect(luigi).toHaveProperty('checked', true)
   })
 
-  it('in spesa personale include nel payload anche il partecipante con quota 0', () => {
-    const onSubmit = renderForm({ members: members.slice(0, 2), personal: true })
+  it('in spesa personale multipla consente di deselezionare i partecipanti', () => {
+    renderForm({ personal: true })
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '20' } })
+    const anna = screen.getByLabelText('Partecipa anna')
+    expect(anna).toHaveProperty('disabled', false)
+    fireEvent.click(anna)
+    expect(anna).toHaveProperty('checked', false)
+  })
+
+  it('in spesa personale include nel payload anche il partecipante con quota 0', () => {
+    const onSubmit = renderForm({
+      members: members.slice(0, 2),
+      personal: true,
+    })
+
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '20' },
+    })
     // Solo l'amico è debitore: il buyer (io) ha quota 0.
-    fireEvent.change(screen.getByLabelText('Quota luigi'), { target: { value: '20' } })
+    fireEvent.change(screen.getByLabelText('Quota luigi'), {
+      target: { value: '20' },
+    })
     submit()
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -117,7 +144,9 @@ describe('BillForm', () => {
   it('"Dividi equamente" divide solo tra i selezionati', () => {
     renderForm()
 
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '10' },
+    })
     fireEvent.click(screen.getByLabelText('Partecipa anna'))
     fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
 
@@ -131,13 +160,21 @@ describe('BillForm', () => {
   it('la somma delle quote conta solo i selezionati: i deselezionati sono esclusi', () => {
     const onSubmit = renderForm()
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '10' },
+    })
     // Quota "sporca" su anna, poi la deseleziono: non deve contare.
-    fireEvent.change(screen.getByLabelText('Quota anna'), { target: { value: '8' } })
+    fireEvent.change(screen.getByLabelText('Quota anna'), {
+      target: { value: '8' },
+    })
     fireEvent.click(screen.getByLabelText('Partecipa anna'))
     fireEvent.click(screen.getByLabelText('Partecipa luigi'))
-    fireEvent.change(screen.getByLabelText('Quota mario'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Quota mario'), {
+      target: { value: '10' },
+    })
     submit()
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -153,9 +190,15 @@ describe('BillForm', () => {
   it('blocca l’invio se la somma delle quote dei selezionati non pareggia', () => {
     const onSubmit = renderForm()
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '10' } })
-    fireEvent.change(screen.getByLabelText('Quota mario'), { target: { value: '4' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '10' },
+    })
+    fireEvent.change(screen.getByLabelText('Quota mario'), {
+      target: { value: '4' },
+    })
     submit()
 
     expect(screen.getByText(/non pareggia l'importo/)).toBeTruthy()
@@ -165,8 +208,12 @@ describe('BillForm', () => {
   it('richiede almeno un partecipante', () => {
     const onSubmit = renderForm()
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '10' },
+    })
     for (const name of ['mario', 'luigi', 'anna']) {
       fireEvent.click(screen.getByLabelText(`Partecipa ${name}`))
     }
@@ -192,11 +239,22 @@ describe('BillForm', () => {
     }
     renderForm({ bill })
 
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('checked', true)
-    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty('checked', false)
-    expect(screen.getByLabelText('Partecipa anna')).toHaveProperty('checked', false)
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'checked',
+      true,
+    )
+    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      false,
+    )
+    expect(screen.getByLabelText('Partecipa anna')).toHaveProperty(
+      'checked',
+      false,
+    )
     // Il buyer resta selezionabile in "Pagato da" anche senza quota.
-    expect(screen.getByLabelText('Pagato da').textContent).toContain('mario (Tu)')
+    expect(screen.getByLabelText('Pagato da').textContent).toContain(
+      'mario (Tu)',
+    )
   })
 
   it('in creazione un membro eliminato non è selezionabile né tra i "Pagato da"', () => {
@@ -206,7 +264,10 @@ describe('BillForm', () => {
     expect(checkbox).toHaveProperty('checked', false)
     expect(checkbox).toHaveProperty('disabled', true)
     // Gli altri membri restano selezionati di default.
-    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty('checked', true)
+    expect(screen.getByLabelText('Partecipa mario')).toHaveProperty(
+      'checked',
+      true,
+    )
     // Escluso dalle opzioni "Pagato da".
     fireEvent.click(screen.getByLabelText('Pagato da'))
     expect(screen.queryByRole('option', { name: /UtenteEliminato/ })).toBeNull()
@@ -216,8 +277,12 @@ describe('BillForm', () => {
   it('accetta espressioni nell’importo e le valuta al submit', () => {
     const onSubmit = renderForm()
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Pizza' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '10 + 2,50' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '10 + 2,50' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
     submit()
 
@@ -264,15 +329,32 @@ describe('BillForm', () => {
     }
     const onSubmit = renderForm({ bill })
 
-    expect(screen.getByText(/puoi modificare solo descrizione e note/)).toBeTruthy()
-    expect(screen.getByLabelText('Importo (€)')).toHaveProperty('disabled', true)
+    expect(
+      screen.getByText(/puoi modificare solo descrizione e note/),
+    ).toBeTruthy()
+    expect(screen.getByLabelText('Importo (€)')).toHaveProperty(
+      'disabled',
+      true,
+    )
     expect(screen.getByLabelText('Pagato da')).toHaveProperty('disabled', true)
-    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty('disabled', true)
-    expect(screen.getByLabelText('Quota luigi')).toHaveProperty('disabled', true)
-    expect(screen.getByRole('button', { name: 'Dividi equamente' })).toHaveProperty('disabled', true)
+    expect(screen.getByLabelText('Partecipa luigi')).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(screen.getByLabelText('Quota luigi')).toHaveProperty(
+      'disabled',
+      true,
+    )
+    expect(
+      screen.getByRole('button', { name: 'Dividi equamente' }),
+    ).toHaveProperty('disabled', true)
 
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Cena aggiornata' } })
-    fireEvent.change(screen.getByLabelText('Note'), { target: { value: 'nuove note' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Cena aggiornata' },
+    })
+    fireEvent.change(screen.getByLabelText('Note'), {
+      target: { value: 'nuove note' },
+    })
     submit()
 
     expect(onSubmit).toHaveBeenCalledWith({
@@ -304,10 +386,12 @@ describe('BillForm', () => {
     const checkbox = screen.getByLabelText('Partecipa UtenteEliminato')
     expect(checkbox).toHaveProperty('checked', true)
     expect(checkbox).toHaveProperty('disabled', false)
-    expect(screen.getByLabelText('Quota UtenteEliminato')).toHaveProperty('value', '4,00')
+    expect(screen.getByLabelText('Quota UtenteEliminato')).toHaveProperty(
+      'value',
+      '4,00',
+    )
   })
 })
-
 
 // Sezione "Articoli acquistati": visibile solo in creazione con groupId.
 describe('BillForm — articoli della lista spesa', () => {
@@ -339,8 +423,12 @@ describe('BillForm — articoli della lista spesa', () => {
     })
 
     fireEvent.click(screen.getByLabelText('Acquistato Latte'))
-    fireEvent.change(screen.getByLabelText('Descrizione'), { target: { value: 'Spesa' } })
-    fireEvent.change(screen.getByLabelText('Importo (€)'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Spesa' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '10' },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Dividi equamente' }))
     submit()
 
@@ -371,7 +459,10 @@ describe('BillForm — articoli della lista spesa', () => {
     }
     renderForm({ bill, groupId: 5 })
 
-    expect(screen.getByLabelText('Descrizione')).toHaveProperty('value', 'Cinema')
+    expect(screen.getByLabelText('Descrizione')).toHaveProperty(
+      'value',
+      'Cinema',
+    )
     expect(screen.queryByText('Articoli acquistati')).toBeNull()
   })
 })

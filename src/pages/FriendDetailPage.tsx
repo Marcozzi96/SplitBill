@@ -1,6 +1,13 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, LoaderCircle, Pencil, Plus, Trash2, UserMinus } from 'lucide-react'
+import {
+  ArrowLeft,
+  LoaderCircle,
+  Pencil,
+  Plus,
+  Trash2,
+  UserMinus,
+} from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -14,7 +21,11 @@ import {
 } from '@/components/ui/dialog'
 import BillCard from '@/components/BillCard'
 import BillDetailDialog from '@/components/BillDetailDialog'
-import { DeleteBillDialog, EditBillDialog, CreateBillDialog } from '@/components/BillDialogs'
+import {
+  DeleteBillDialog,
+  EditBillDialog,
+  CreateBillDialog,
+} from '@/components/BillDialogs'
 import PaymentsList from '@/components/PaymentsList'
 import { getApiErrorMessage } from '@/api/errors'
 import { useMyPersonalBills } from '@/api/hooks/bills'
@@ -68,7 +79,9 @@ export default function FriendDetailPage() {
     )
   }
 
-  const friend = (friendsQuery.data?.content ?? []).find((f) => f.userId === friendId)
+  const friend = (friendsQuery.data?.content ?? []).find(
+    (f) => f.userId === friendId,
+  )
   if (!friend) {
     return (
       <div className="mx-auto flex w-full max-w-lg flex-col gap-4 p-4">
@@ -96,7 +109,8 @@ export default function FriendDetailPage() {
   // Modifica/eliminazione: chiunque sia coinvolto nella spesa personale (buyer o
   // debitore) — lo impone anche il backend. Le spese elencate qui mi coinvolgono
   // sempre, quindi le azioni sono sempre visibili.
-  // I partecipanti del form sono sempre io + l'amico.
+  // Alla creazione i partecipanti sono io + l'amico; in modifica EditBillDialog
+  // aggiunge gli eventuali altri partecipanti presenti in BillDTO.participants.
   const editMembers: GroupMemberDTO[] = [
     { userId: user?.userId, username: user?.username, email: user?.email },
     { userId: friend.userId, username: friend.username, email: friend.email },
@@ -117,7 +131,9 @@ export default function FriendDetailPage() {
         >
           <ArrowLeft />
         </Button>
-        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">{friend.username}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-2xl font-bold">
+          {friend.username}
+        </h1>
         <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}>
           <Plus />
           Nuova spesa
@@ -211,7 +227,10 @@ export default function FriendDetailPage() {
           )}
         </TabsContent>
         <TabsContent value="rimborsi" className="pt-4">
-          <PaymentsList friendId={friendId} emptyText="Nessun rimborso personale ancora." />
+          <PaymentsList
+            friendId={friendId}
+            emptyText="Nessun rimborso personale ancora."
+          />
         </TabsContent>
       </Tabs>
 
@@ -239,8 +258,17 @@ export default function FriendDetailPage() {
           if (!open) setDeletingBill(null)
         }}
       />
-      <CreateBillDialog members={editMembers} personal open={createOpen} onOpenChange={setCreateOpen} />
-      <RemoveFriendDialog friend={friend} open={removeOpen} onOpenChange={setRemoveOpen} />
+      <CreateBillDialog
+        members={editMembers}
+        personal
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+      />
+      <RemoveFriendDialog
+        friend={friend}
+        open={removeOpen}
+        onOpenChange={setRemoveOpen}
+      />
     </div>
   )
 }
@@ -278,10 +306,14 @@ function RemoveFriendDialog({
           <DialogDescription render={<div className="flex flex-col gap-2" />}>
             <p>Rimuovere {friend.username} dagli amici?</p>
             <p>
-              I conti in sospeso non andranno persi: i debiti e i crediti restano nella tua Home
-              per essere saldati. Tuttavia, non potrete più inserire nuove spese insieme.
+              I conti in sospeso non andranno persi: i debiti e i crediti
+              restano nella tua Home per essere saldati. Tuttavia, non potrete
+              più inserire nuove spese insieme.
             </p>
-            <p>Puoi sempre inviare nuovamente la richiesta di amicizia in seguito.</p>
+            <p>
+              Puoi sempre inviare nuovamente la richiesta di amicizia in
+              seguito.
+            </p>
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

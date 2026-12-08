@@ -54,7 +54,10 @@ export function CreateBillDialog({
         buyerId: values.buyerId,
         shoppingItemIds: values.shoppingItemIds,
         shares: Object.fromEntries(
-          Object.entries(values.sharesCents).map(([userId, cents]) => [userId, cents / 100]),
+          Object.entries(values.sharesCents).map(([userId, cents]) => [
+            userId,
+            cents / 100,
+          ]),
         ),
       },
       {
@@ -151,10 +154,14 @@ function EditBillDialogContent({
 }) {
   const updateMutation = useUpdateBill(bill.billId!)
   const [error, setError] = useState<string | null>(null)
+  const additionalParticipants = personal
+    ? (bill.participants ?? [])
+    : (bill.formerParticipants ?? [])
   const formMembers = [
     ...members,
-    ...(bill.formerParticipants ?? []).filter(
-      (former) => !members.some((member) => member.userId === former.userId),
+    ...additionalParticipants.filter(
+      (participant) =>
+        !members.some((member) => member.userId === participant.userId),
     ),
   ]
 
@@ -167,7 +174,10 @@ function EditBillDialogContent({
         amount: values.amountCents / 100,
         buyerId: values.buyerId,
         shares: Object.fromEntries(
-          Object.entries(values.sharesCents).map(([userId, cents]) => [userId, cents / 100]),
+          Object.entries(values.sharesCents).map(([userId, cents]) => [
+            userId,
+            cents / 100,
+          ]),
         ),
       },
       {

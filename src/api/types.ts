@@ -117,7 +117,7 @@ export interface paths {
         get?: never;
         /**
          * Modifica una spesa
-         * @description Consente la modifica a qualsiasi membro attivo del gruppo; per le spese personali a chiunque sia coinvolto (buyer o debitore). Le spese personali devono mantenere esattamente 2 partecipanti distinti (buyer + debitori nella ripartizione). Con buyerId si può cambiare chi ha pagato. Se la spesa coinvolge ex membri, la modifica non può cambiare il loro debito o credito.
+         * @description Consente la modifica a qualsiasi membro attivo del gruppo; per le spese personali a chiunque sia coinvolto (buyer o debitore). Le spese personali devono mantenere almeno 2 partecipanti distinti (buyer + debitori nella ripartizione). Con buyerId si può cambiare chi ha pagato. Se la spesa coinvolge ex membri, la modifica non può cambiare il loro debito o credito.
          */
         put: operations["updateBill"];
         post?: never;
@@ -212,6 +212,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/groups/{groupId}/guests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Aggiungi un ospite
+         * @description Crea un partecipante senza account nel gruppo. Solo l'admin può aggiungere ospiti.
+         */
+        post: operations["createGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/groups/{groupId}/guests/{guestId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Trasferisci un ospite
+         * @description Trasferisce spese, quote, rimborsi e saldi di un ospite a un membro registrato attivo, quindi rimuove l'ospite dal gruppo. Solo l'admin può eseguire il trasferimento.
+         */
+        post: operations["transferGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups/create": {
         parameters: {
             query?: never;
@@ -263,7 +303,7 @@ export interface paths {
         put?: never;
         /**
          * Crea una nuova spesa
-         * @description Crea una spesa con suddivisione personalizzata dei debiti. La somma dei debiti deve essere esattamente uguale all'importo totale. Senza groupId la spesa è personale (tra amici): il buyer più i debitori nella ripartizione devono coinvolgere esattamente 2 partecipanti distinti (l'utente autenticato e un solo amico); i debitori diversi dal buyer devono essere amici del buyer. Con buyerId si indica chi ha pagato (default: utente autenticato).
+         * @description Crea una spesa con suddivisione personalizzata dei debiti. La somma dei debiti deve essere esattamente uguale all'importo totale. Senza groupId la spesa è personale (tra amici): il buyer più i debitori nella ripartizione devono coinvolgere almeno 2 partecipanti distinti, incluso l'utente autenticato; i debitori diversi dal buyer devono essere amici del buyer. Con buyerId si indica chi ha pagato (default: utente autenticato).
          */
         post: operations["createBill"];
         delete?: never;
@@ -893,6 +933,7 @@ export interface components {
             email?: string;
             hasPassword?: boolean;
             deleted?: boolean;
+            guest?: boolean;
         };
         ShoppingItemDTO: {
             /** Format: int64 */
@@ -919,6 +960,7 @@ export interface components {
             amount?: number;
             buyer?: components["schemas"]["UserDTO"];
             purchasedItems?: string;
+            participants?: components["schemas"]["UserDTO"][];
             formerParticipants?: components["schemas"]["UserDTO"][];
             transactions?: components["schemas"]["TransactionDTO"][];
         };
@@ -950,6 +992,20 @@ export interface components {
             /** Format: date */
             date?: string;
             notes?: string;
+        };
+        GroupMemberDTO: {
+            /** Format: int64 */
+            userId?: number;
+            username?: string;
+            email?: string;
+            /** @enum {string} */
+            role?: "MEMBER" | "ADMIN";
+            /** Format: date */
+            dataIngresso?: string;
+            deleted?: boolean;
+            guest?: boolean;
+            /** @enum {string} */
+            relazione?: "AMICI" | "RICHIESTA_INVIATA" | "RICHIESTA_RICEVUTA" | "RICHIESTA_RIFIUTATA" | "NESSUNA";
         };
         ResetPasswordRequest: {
             token?: string;
@@ -1012,9 +1068,9 @@ export interface components {
             sort?: components["schemas"]["SortObject"];
             paged?: boolean;
             /** Format: int32 */
-            pageSize?: number;
-            /** Format: int32 */
             pageNumber?: number;
+            /** Format: int32 */
+            pageSize?: number;
             unpaged?: boolean;
         };
         SortObject: {
@@ -1135,19 +1191,6 @@ export interface components {
             /** Format: int64 */
             groupId?: number;
             groupName?: string;
-        };
-        GroupMemberDTO: {
-            /** Format: int64 */
-            userId?: number;
-            username?: string;
-            email?: string;
-            /** @enum {string} */
-            role?: "MEMBER" | "ADMIN";
-            /** Format: date */
-            dataIngresso?: string;
-            deleted?: boolean;
-            /** @enum {string} */
-            relazione?: "AMICI" | "RICHIESTA_INVIATA" | "RICHIESTA_RICEVUTA" | "RICHIESTA_RIFIUTATA" | "NESSUNA";
         };
         UserBalanceDTO: {
             /** Format: int64 */
@@ -1955,6 +1998,109 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PaymentDTO"];
+                };
+            };
+        };
+    };
+    createGuest: {
+        parameters: {
+            query: {
+                name: string;
+            };
+            header?: never;
+            path: {
+                groupId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ospite aggiunto al gruppo */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupMemberDTO"];
+                };
+            };
+            /** @description Nome non valido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupMemberDTO"];
+                };
+            };
+            /** @description L'utente non è admin del gruppo */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupMemberDTO"];
+                };
+            };
+            /** @description Gruppo non trovato */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupMemberDTO"];
+                };
+            };
+        };
+    };
+    transferGuest: {
+        parameters: {
+            query: {
+                targetUserId: number;
+            };
+            header?: never;
+            path: {
+                groupId: number;
+                guestId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ospite trasferito */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupDTO"];
+                };
+            };
+            /** @description Ospite o destinatario non valido */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupDTO"];
+                };
+            };
+            /** @description L'utente non è admin del gruppo */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupDTO"];
+                };
+            };
+            /** @description Gruppo, ospite o destinatario non trovato */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroupDTO"];
                 };
             };
         };

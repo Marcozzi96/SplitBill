@@ -1,12 +1,22 @@
 import { useState, type FormEvent } from 'react'
 import { LoaderCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectItem } from '@/components/ui/select'
 import { Checkbox } from '@/components/ui/checkbox'
 import { MoneyInput } from '@/components/MoneyInput'
-import { centsToAmountInput, formatEuro, resolveAmountToCents, splitEqually } from '@/lib/money'
+import {
+  centsToAmountInput,
+  formatEuro,
+  resolveAmountToCents,
+  splitEqually,
+} from '@/lib/money'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/auth/auth-context'
 import { useGroupShoppingItems } from '@/api/hooks/shopping'
@@ -77,18 +87,22 @@ export default function BillForm({
   onSubmit: (values: BillFormValues) => void
 }) {
   const { user } = useAuth()
-  // Nelle spese personali i partecipanti sono fissi (io + un amico) e non possono
-  // essere rimossi dalla ripartizione.
-  const lockedSelection = personal === true
+  // Nel dettaglio amico i due partecipanti restano fissi; le spese personali
+  // con più partecipanti usano le checkbox come quelle di gruppo.
+  const lockedSelection = personal === true && members.length <= 2
   const economicFieldsLocked = (bill?.formerParticipants?.length ?? 0) > 0
   const [description, setDescription] = useState(bill?.description ?? '')
   const [notes, setNotes] = useState(bill?.notes ?? '')
   const [amount, setAmount] = useState(
-    bill?.amount != null ? centsToAmountInput(Math.round(bill.amount * 100)) : '',
+    bill?.amount != null
+      ? centsToAmountInput(Math.round(bill.amount * 100))
+      : '',
   )
   const [shares, setShares] = useState<Record<number, string>>(() => {
     const initial: Record<number, string> = {}
-    for (const [userId, cents] of Object.entries(bill ? initialSharesCents(bill) : {})) {
+    for (const [userId, cents] of Object.entries(
+      bill ? initialSharesCents(bill) : {},
+    )) {
       initial[Number(userId)] = centsToAmountInput(cents)
     }
     return initial
@@ -147,7 +161,9 @@ export default function BillForm({
 
   // "Pagato da": scegli tra i partecipanti selezionati; il buyer resta
   // selezionabile anche se senza quota (es. ha pagato tutto per un altro).
-  const buyerOptions = members.filter((m) => activeSelectedIds.has(m.userId!) || m.userId === buyerId)
+  const buyerOptions = members.filter(
+    (m) => activeSelectedIds.has(m.userId!) || m.userId === buyerId,
+  )
 
   function toggleMember(userId: number) {
     if (lockedSelection) return
@@ -161,7 +177,7 @@ export default function BillForm({
 
   function handleSplitEqually() {
     if (amountCents === null || amountCents <= 0) {
-      setLocalError("Inserisci prima un importo valido")
+      setLocalError('Inserisci prima un importo valido')
       return
     }
     if (activeSelectedIds.size === 0) {
@@ -169,7 +185,9 @@ export default function BillForm({
       return
     }
     setLocalError(null)
-    const selectedMembers = members.filter((m) => activeSelectedIds.has(m.userId!))
+    const selectedMembers = members.filter((m) =>
+      activeSelectedIds.has(m.userId!),
+    )
     const parts = splitEqually(amountCents, selectedMembers.length)
     const next: Record<number, string> = {}
     selectedMembers.forEach((m, i) => {
@@ -198,6 +216,10 @@ export default function BillForm({
       setLocalError('Seleziona chi ha pagato')
       return
     }
+    if (personal && new Set([...activeSelectedIds, buyerId]).size < 2) {
+      setLocalError('Seleziona almeno due partecipanti')
+      return
+    }
     if (parsedShares.some((s) => s.raw.trim() !== '' && s.cents === null)) {
       setLocalError('Controlla le quote: ci sono valori non validi')
       return
@@ -213,8 +235,8 @@ export default function BillForm({
     const sharesCents: Record<number, number> = {}
     for (const s of parsedShares) {
       if (personal) {
-        // Spese personali: il backend richiede esattamente 2 partecipanti distinti
-        // (buyer incluso), quindi inviamo sempre entrambe le voci, anche a quota 0.
+        // Spese personali: inviamo anche le quote zero selezionate, così tutti
+        // i partecipanti restano espliciti nel payload (il buyer è comunque implicito).
         sharesCents[s.userId] = s.cents ?? 0
       } else if (s.cents !== null && s.cents > 0) {
         sharesCents[s.userId] = s.cents
@@ -246,7 +268,8 @@ export default function BillForm({
         </Field>
         {economicFieldsLocked && (
           <p className="bg-muted/60 text-muted-foreground rounded-lg p-3 text-sm">
-            La spesa coinvolge ex membri: puoi modificare solo descrizione e note.
+            La spesa coinvolge ex membri: puoi modificare solo descrizione e
+            note.
           </p>
         )}
         <Field>
@@ -262,7 +285,11 @@ export default function BillForm({
         </Field>
         <Field>
           <FieldLabel htmlFor="billNotes">Note</FieldLabel>
-          <Input id="billNotes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+          <Input
+            id="billNotes"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
         </Field>
         <Field>
           <FieldLabel htmlFor="billBuyer">Pagato da</FieldLabel>
@@ -313,7 +340,9 @@ export default function BillForm({
                   >
                     <Checkbox
                       checked={selected}
-                      disabled={locked || lockedSelection || economicFieldsLocked}
+                      disabled={
+                        locked || lockedSelection || economicFieldsLocked
+                      }
                       onChange={() => toggleMember(member.userId!)}
                       aria-label={`Partecipa ${member.username}`}
                     />
@@ -323,7 +352,10 @@ export default function BillForm({
                     </span>
                   </label>
                   {/* Riga da registro contabile: i puntini collegano nome e quota. */}
-                  <span aria-hidden className="border-border min-w-3 flex-1 border-b border-dotted" />
+                  <span
+                    aria-hidden
+                    className="border-border min-w-3 flex-1 border-b border-dotted"
+                  />
                   <MoneyInput
                     wrapperClassName="shrink-0"
                     className="w-28 text-right"
@@ -345,7 +377,9 @@ export default function BillForm({
             <p
               className={cn(
                 'text-sm',
-                remainingCents === 0 ? 'text-success crt-glow' : 'text-destructive',
+                remainingCents === 0
+                  ? 'text-success crt-glow'
+                  : 'text-destructive',
               )}
             >
               {remainingCents === 0
@@ -367,7 +401,9 @@ export default function BillForm({
           />
         )}
 
-        {(localError ?? error) && <FieldError>{localError ?? error}</FieldError>}
+        {(localError ?? error) && (
+          <FieldError>{localError ?? error}</FieldError>
+        )}
         {/* Con formId il bottone submit sta nel DialogFooter del chiamante. */}
         {formId == null && (
           <Button type="submit" className="w-full" disabled={isPending}>
@@ -421,7 +457,9 @@ function ShoppingItemsField({
             <span className="min-w-0">
               <span className="block truncate text-sm">{item.name}</span>
               {item.note && (
-                <span className="text-muted-foreground block truncate text-xs">{item.note}</span>
+                <span className="text-muted-foreground block truncate text-xs">
+                  {item.note}
+                </span>
               )}
             </span>
           </label>

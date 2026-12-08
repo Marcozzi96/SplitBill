@@ -14,6 +14,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Select, SelectItem } from '@/components/ui/select'
 import BillForm, { type BillFormValues } from '@/components/BillForm'
+import FriendPicker from '@/components/FriendPicker'
 import { getApiErrorMessage } from '@/api/errors'
 import { useCreateBill } from '@/api/hooks/bills'
 import { useFriends } from '@/api/hooks/friends'
@@ -27,7 +28,7 @@ const PERSONAL = 'personale'
 
 // Creazione spesa globale (dal FAB): a differenza di CreateBillDialog il
 // contesto non è dato dalla pagina ma si sceglie qui — un gruppo oppure
-// "personale" (tra amici, con selezione di un solo amico tramite Select).
+// "personale" (tra uno o più amici selezionati tramite checkbox).
 // Dal FAB contestuale (dettaglio amico/gruppo) il contesto e l'amico
 // partono preselezionati tramite le prop di default.
 export default function GlobalCreateBillDialog({
@@ -48,8 +49,8 @@ export default function GlobalCreateBillDialog({
   const groupsQuery = useGroups(0)
   const friendsQuery = useFriends(0)
   const [context, setContext] = useState(defaultContext ?? PERSONAL)
-  const [selectedFriendId, setSelectedFriendId] = useState<number | null>(
-    defaultFriendIds?.[0] ?? null,
+  const [selectedFriendIds, setSelectedFriendIds] = useState<number[]>(
+    defaultFriendIds ?? [],
   )
   const [error, setError] = useState<string | null>(null)
 
@@ -57,14 +58,25 @@ export default function GlobalCreateBillDialog({
   const groups = groupsQuery.data?.content ?? []
   const friends = friendsQuery.data?.content ?? []
 
-  // Spesa personale: partecipano l'utente corrente e un solo amico.
+  // Spesa personale: partecipano l'utente corrente e tutti gli amici scelti.
   // A BillForm bastano userId e username del GroupMemberDTO.
   const personalMembers: GroupMemberDTO[] = [
-    ...(user?.userId != null ? [{ userId: user.userId, username: user.username }] : []),
+    ...(user?.userId != null
+      ? [{ userId: user.userId, username: user.username }]
+      : []),
     ...friends
-      .filter((f) => f.userId != null && f.userId === selectedFriendId)
+      .filter((f) => f.userId != null && selectedFriendIds.includes(f.userId))
       .map((f) => ({ userId: f.userId, username: f.username })),
   ]
+
+  function toggleFriend(friendId: number) {
+    setSelectedFriendIds((ids) =>
+      ids.includes(friendId)
+        ? ids.filter((id) => id !== friendId)
+        : [...ids, friendId],
+    )
+    setError(null)
+  }
 
   function handleSubmit(values: BillFormValues) {
     setError(null)
@@ -77,7 +89,10 @@ export default function GlobalCreateBillDialog({
         buyerId: values.buyerId,
         shoppingItemIds: values.shoppingItemIds,
         shares: Object.fromEntries(
-          Object.entries(values.sharesCents).map(([userId, cents]) => [userId, cents / 100]),
+          Object.entries(values.sharesCents).map(([userId, cents]) => [
+            userId,
+            cents / 100,
+          ]),
         ),
       },
       {
@@ -96,8 +111,8 @@ export default function GlobalCreateBillDialog({
         <DialogHeader>
           <DialogTitle>Nuova spesa</DialogTitle>
           <DialogDescription>
-            Scegli il contesto, poi inserisci descrizione, importo, chi ha pagato e la
-            ripartizione.
+            Scegli il contesto, poi inserisci descrizione, importo, chi ha
+            pagato e la ripartizione.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -123,25 +138,19 @@ export default function GlobalCreateBillDialog({
 
             {groupId == null && (
               <Field>
-                <FieldLabel htmlFor="billFriend">Con chi</FieldLabel>
-                <Select
-                  id="billFriend"
-                  value={selectedFriendId != null ? String(selectedFriendId) : ''}
-                  onValueChange={(value) => setSelectedFriendId(value ? Number(value) : null)}
-                >
-                  <SelectItem value="">Scegli un amico</SelectItem>
-                  {friends.map((f) => (
-                    <SelectItem key={f.userId} value={String(f.userId)}>
-                      {f.username}
-                    </SelectItem>
-                  ))}
-                </Select>
+                <FieldLabel>Con chi</FieldLabel>
+                <FriendPicker
+                  friends={friends}
+                  selectedIds={selectedFriendIds}
+                  onToggle={toggleFriend}
+                  emptyText="Nessun amico disponibile."
+                />
               </Field>
             )}
           </FieldGroup>
 
           {groupId == null ? (
-            selectedFriendId == null ? (
+            selectedFriendIds.length === 0 ? (
               <p className="text-muted-foreground py-4 text-center text-sm">
                 Seleziona un amico per continuare.
               </p>
@@ -154,7 +163,7 @@ export default function GlobalCreateBillDialog({
             ) : (
               // La key cambia con l'amico selezionato: quote e selezioni ripartono da zero.
               <BillForm
-                key={`personal-${selectedFriendId}`}
+                key={`personal-${selectedFriendIds.join('-')}`}
                 members={personalMembers}
                 personal
                 formId="global-bill-form"
@@ -176,7 +185,7 @@ export default function GlobalCreateBillDialog({
         </DialogBody>
         {/* Footer fisso: il bottone submit sta fuori dallo scroll e punta al
             form via attributo form. Visibile solo quando un form è presente. */}
-        {(groupId != null || selectedFriendId != null) && (
+        {(groupId != null || selectedFriendIds.length > 0) && (
           <DialogFooter>
             <Button
               type="submit"
@@ -184,7 +193,9 @@ export default function GlobalCreateBillDialog({
               className="w-full"
               disabled={createMutation.isPending}
             >
-              {createMutation.isPending ? 'Salvataggio in corso…' : 'Crea spesa'}
+              {createMutation.isPending
+                ? 'Salvataggio in corso…'
+                : 'Crea spesa'}
             </Button>
           </DialogFooter>
         )}
@@ -219,8 +230,14 @@ function GroupBillForm({
   if (membersQuery.isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-6 text-center">
-        <p className="text-muted-foreground">{getApiErrorMessage(membersQuery.error)}</p>
-        <Button variant="outline" size="sm" onClick={() => membersQuery.refetch()}>
+        <p className="text-muted-foreground">
+          {getApiErrorMessage(membersQuery.error)}
+        </p>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => membersQuery.refetch()}
+        >
           Riprova
         </Button>
       </div>
