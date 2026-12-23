@@ -25,6 +25,21 @@ describe('MoneyInput', () => {
     expect(input().value).toBe('12,5')
   })
 
+  it('il mousedown di Safari su un tasto non chiude il tastierino prima del click', () => {
+    render(<TestHost />)
+
+    fireEvent.focus(input())
+    const key = screen.getByRole('button', { name: '7' })
+    // Simula Safari: un mousedown non annullato sposta il focus e scatena
+    // il blur prima del click, smontando il tastierino e perdendo il tasto.
+    const shouldMoveFocus = fireEvent.mouseDown(key)
+    if (shouldMoveFocus) fireEvent.blur(input())
+    fireEvent.click(key)
+
+    expect(input().value).toBe('7')
+    expect(screen.getByRole('button', { name: 'Uguale' })).toBeTruthy()
+  })
+
   it('il tasto cancella rimuove l’ultimo carattere', () => {
     render(<TestHost initial="12,5" />)
 

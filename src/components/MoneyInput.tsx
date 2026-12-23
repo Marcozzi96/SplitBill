@@ -164,8 +164,9 @@ export function MoneyInput({
         // campo è già in focus (dopo "Fine"/Esc) e l'utente ci clicca di nuovo.
         onFocus={openKeypad}
         onClick={openKeypad}
-        // I tasti del tastierino fanno preventDefault su pointerdown, quindi
-        // il blur scatta solo quando il focus va davvero altrove.
+        // Il tastierino annulla pointerdown e mousedown: su iOS il solo
+        // pointerdown non impedisce in modo affidabile il blur prima del click.
+        // Il blur scatta quindi solo quando il focus va davvero altrove.
         onBlur={() => {
           resolveExpression()
           closeKeypad()
@@ -192,6 +193,7 @@ export function MoneyInput({
           <div
             className="bg-card animate-in slide-in-from-bottom pb-[env(safe-area-inset-bottom)] fixed inset-x-0 bottom-0 z-[60] mx-auto w-full max-w-sm rounded-t-lg border shadow-lg duration-200"
             onPointerDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => e.preventDefault()}
           >
             {/* Schermino stile calcolatrice CRT: il campo editato può finire
                 sotto lo sheet, quindi il valore si legge (e si edita) qui.
