@@ -93,17 +93,18 @@ describe('BillForm', () => {
     )
   })
 
-  it('in spesa personale i partecipanti sono sempre selezionati e non deselezionabili', () => {
+  it('in spesa personale consente di deselezionare il buyer dalla ripartizione', () => {
     renderForm({ members: members.slice(0, 2), personal: true })
 
     const mario = screen.getByLabelText('Partecipa mario')
     const luigi = screen.getByLabelText('Partecipa luigi')
     expect(mario).toHaveProperty('checked', true)
     expect(luigi).toHaveProperty('checked', true)
-    expect(mario).toHaveProperty('disabled', true)
-    expect(luigi).toHaveProperty('disabled', true)
+    expect(mario).toHaveProperty('disabled', false)
+    expect(luigi).toHaveProperty('disabled', false)
 
-    fireEvent.click(luigi)
+    fireEvent.click(mario)
+    expect(mario).toHaveProperty('checked', false)
     expect(luigi).toHaveProperty('checked', true)
   })
 
@@ -139,6 +140,88 @@ describe('BillForm', () => {
         sharesCents: { 1: 0, 2: 2000 },
       }),
     )
+  })
+
+  it('in spesa personale omette il buyer deselezionato e assegna tutto all’altro', () => {
+    const onSubmit = renderForm({
+      members: members.slice(0, 2),
+      personal: true,
+    })
+
+    fireEvent.click(screen.getByLabelText('Partecipa mario'))
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '20' },
+    })
+    fireEvent.change(screen.getByLabelText('Quota luigi'), {
+      target: { value: '20' },
+    })
+    submit()
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      description: 'Pizza',
+      notes: '',
+      amountCents: 2000,
+      buyerId: 1,
+      sharesCents: { 2: 2000 },
+      shoppingItemIds: [],
+    })
+  })
+
+  it('in gruppo consente di scegliere come buyer un membro senza quota', () => {
+    const onSubmit = renderForm()
+
+    // Luigi sarà solamente il buyer; Anna non partecipa alla spesa.
+    fireEvent.click(screen.getByLabelText('Partecipa luigi'))
+    fireEvent.click(screen.getByLabelText('Partecipa anna'))
+    fireEvent.click(screen.getByLabelText('Pagato da'))
+    const luigiOption = screen.getByRole('option', { name: 'luigi' })
+    fireEvent.pointerDown(luigiOption)
+    fireEvent.click(luigiOption)
+
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '10' },
+    })
+    fireEvent.change(screen.getByLabelText('Quota mario'), {
+      target: { value: '10' },
+    })
+    submit()
+
+    expect(onSubmit).toHaveBeenCalledWith({
+      description: 'Pizza',
+      notes: '',
+      amountCents: 1000,
+      buyerId: 2,
+      sharesCents: { 1: 1000 },
+      shoppingItemIds: [],
+    })
+  })
+
+  it('in spesa personale richiede un debitore diverso dal buyer', () => {
+    const onSubmit = renderForm({
+      members: members.slice(0, 2),
+      personal: true,
+    })
+
+    fireEvent.click(screen.getByLabelText('Partecipa luigi'))
+    fireEvent.change(screen.getByLabelText('Descrizione'), {
+      target: { value: 'Pizza' },
+    })
+    fireEvent.change(screen.getByLabelText('Importo (€)'), {
+      target: { value: '20' },
+    })
+    fireEvent.change(screen.getByLabelText('Quota mario'), {
+      target: { value: '20' },
+    })
+    submit()
+
+    expect(screen.getByText('Seleziona almeno due partecipanti')).toBeTruthy()
+    expect(onSubmit).not.toHaveBeenCalled()
   })
 
   it('"Dividi equamente" divide solo tra i selezionati', () => {
@@ -413,7 +496,7 @@ describe('BillForm — articoli della lista spesa', () => {
   it('con groupId elenca gli articoli attivi e li passa in shoppingItemIds', async () => {
     mockItems([
       { itemId: 10, groupId: 5, name: 'Latte', note: 'x6', toBuy: true },
-      { itemId: 11, groupId: 5, name: 'Uova', toBuy: true },
+      { itemId: 11, groupId: 5, name: 'Uova', note: '', toBuy: true },
     ])
     const onSubmit = renderForm({ groupId: 5 })
 
