@@ -68,7 +68,12 @@ export default function BillDetailDialog({
 
   const isGroup = active.groupId != null
   const transactions = active.transactions ?? []
-  const totalShares = transactions.reduce(
+  // Le transazioni includono sempre il credito del buyer, anche quando non ha
+  // alcuna quota. Nella ripartizione mostriamo solo le quote effettive.
+  const shareTransactions = transactions.filter(
+    (t) => shareOf(active, t.userId, t.amount) > 0,
+  )
+  const totalShares = shareTransactions.reduce(
     (sum, t) => sum + shareOf(active, t.userId, t.amount),
     0,
   )
@@ -135,17 +140,20 @@ export default function BillDetailDialog({
                 <p className="mt-1 text-sm">{active.purchasedItems}</p>
               </div>
             )}
-            {transactions.length > 0 && (
+            {shareTransactions.length > 0 && (
               <div>
                 <p className="text-muted-foreground flex items-center gap-1.5 text-sm">
                   <Users aria-hidden className="size-4" />
                   Quote
                   <span className="ml-auto">
-                    {transactions.length} partecipanti
+                    {shareTransactions.length}{' '}
+                    {shareTransactions.length === 1
+                      ? 'partecipante'
+                      : 'partecipanti'}
                   </span>
                 </p>
                 <ul className="mt-2 flex flex-col">
-                  {transactions.map((t, i) => {
+                  {shareTransactions.map((t, i) => {
                     const participantName = [
                       ...(active.formerParticipants ?? []),
                       ...(active.participants ?? []),

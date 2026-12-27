@@ -31,7 +31,7 @@ export interface BillFormValues {
   amountCents: number
   /** Chi ha pagato (default: utente corrente) */
   buyerId: number
-  /** userId -> quota in centesimi; in gruppo sono esclusi i membri deselezionati o con quota zero/vuota, nelle spese personali sono incluse entrambe le voci (anche a 0) */
+  /** userId -> quota in centesimi; in gruppo sono esclusi i membri deselezionati o con quota zero/vuota, nelle spese personali sono incluse le voci selezionate (anche a 0) */
   sharesCents: Record<number, number>
   /** Articoli della lista spesa marcati come acquistati con questa spesa */
   shoppingItemIds: number[]
@@ -74,8 +74,8 @@ export default function BillForm({
   bill?: BillDTO
   /** Solo in creazione: mostra la sezione "Articoli acquistati" del gruppo. */
   groupId?: number
-  /** Se true, la spesa è personale (tra amici): i partecipanti sono fissi e non
-      deselezionabili. */
+  /** Se true, la spesa è personale (tra amici): buyer e debitori devono
+      coinvolgere almeno due persone. */
   personal?: boolean
   /** Se presente, il bottone submit NON è renderizzato qui: lo fornisce il
       DialogFooter del chiamante con form={formId} (footer fisso, fuori dallo
@@ -87,9 +87,6 @@ export default function BillForm({
   onSubmit: (values: BillFormValues) => void
 }) {
   const { user } = useAuth()
-  // Nel dettaglio amico i due partecipanti restano fissi; le spese personali
-  // con più partecipanti usano le checkbox come quelle di gruppo.
-  const lockedSelection = personal === true && members.length <= 2
   const economicFieldsLocked = (bill?.formerParticipants?.length ?? 0) > 0
   const [description, setDescription] = useState(bill?.description ?? '')
   const [notes, setNotes] = useState(bill?.notes ?? '')
@@ -126,11 +123,7 @@ export default function BillForm({
     }
     return new Set(members.filter((m) => !isLocked(m)).map((m) => m.userId!))
   })
-  // In spese personali i partecipanti sono sempre selezionati, indipendentemente
-  // dallo stato della checkbox.
-  const activeSelectedIds = lockedSelection
-    ? new Set(members.filter((m) => !isLocked(m)).map((m) => m.userId!))
-    : selectedIds
+  const activeSelectedIds = selectedIds
   const [localError, setLocalError] = useState<string | null>(null)
   // Chi ha pagato: default l'utente corrente (in modifica, il buyer della spesa).
   const [buyerId, setBuyerId] = useState<number | null>(
@@ -159,14 +152,13 @@ export default function BillForm({
     }))
   const sumCents = parsedShares.reduce((sum, s) => sum + (s.cents ?? 0), 0)
 
-  // "Pagato da": scegli tra i partecipanti selezionati; il buyer resta
-  // selezionabile anche se senza quota (es. ha pagato tutto per un altro).
+  // "Pagato da" è indipendente dalla ripartizione: chi paga può non avere
+  // alcuna quota. Il buyer attuale resta disponibile anche se eliminato.
   const buyerOptions = members.filter(
-    (m) => activeSelectedIds.has(m.userId!) || m.userId === buyerId,
+    (m) => !isLocked(m) || m.userId === buyerId,
   )
 
   function toggleMember(userId: number) {
-    if (lockedSelection) return
     setSelectedIds((prev) => {
       const next = new Set(prev)
       if (next.has(userId)) next.delete(userId)
@@ -333,16 +325,14 @@ export default function BillForm({
                   <label
                     className={cn(
                       'flex min-h-11 min-w-0 items-center gap-2',
-                      locked || lockedSelection || economicFieldsLocked
+                      locked || economicFieldsLocked
                         ? 'cursor-not-allowed opacity-60'
                         : 'cursor-pointer',
                     )}
                   >
                     <Checkbox
                       checked={selected}
-                      disabled={
-                        locked || lockedSelection || economicFieldsLocked
-                      }
+                      disabled={locked || economicFieldsLocked}
                       onChange={() => toggleMember(member.userId!)}
                       aria-label={`Partecipa ${member.username}`}
                     />

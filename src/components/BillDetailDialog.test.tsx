@@ -86,6 +86,22 @@ describe('BillDetailDialog', () => {
     expect(screen.getByText('Totale ripartito')).toBeTruthy()
   })
 
+  it('non mostra il buyer tra le quote quando ha pagato tutto per un altro', () => {
+    renderDialog({
+      transactions: [
+        { transactionId: 11, userId: 2, amount: -20 },
+        { transactionId: 12, userId: 1, amount: 20 },
+      ],
+    })
+
+    // Il buyer resta visibile solamente nella sezione "Pagato da".
+    expect(screen.getAllByText('mario')).toHaveLength(1)
+    expect(screen.getByText('luigi')).toBeTruthy()
+    expect(screen.getByText('1 partecipante')).toBeTruthy()
+    expect(screen.queryByText(/^0,00\s*€$/)).toBeNull()
+    expect(screen.getAllByText(/20,00\s*€/)).toHaveLength(3)
+  })
+
   it('risolve i nomi degli ex partecipanti dal DTO', () => {
     renderDialog({
       transactions: [{ transactionId: 13, userId: 99, amount: -20 }],
@@ -97,7 +113,9 @@ describe('BillDetailDialog', () => {
   })
 
   it('usa il fallback di resolveUsername per gli userId sconosciuti', () => {
-    renderDialog({ transactions: [{ transactionId: 13, userId: 99, amount: -20 }] })
+    renderDialog({
+      transactions: [{ transactionId: 13, userId: 99, amount: -20 }],
+    })
 
     expect(screen.getByText('UtenteEliminato')).toBeTruthy()
   })
@@ -105,7 +123,12 @@ describe('BillDetailDialog', () => {
   it('chiama onOpenChange alla chiusura', () => {
     const onOpenChange = vi.fn()
     render(
-      <BillDetailDialog bill={bill} open onOpenChange={onOpenChange} resolveUsername={resolveUsername} />,
+      <BillDetailDialog
+        bill={bill}
+        open
+        onOpenChange={onOpenChange}
+        resolveUsername={resolveUsername}
+      />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Chiudi' }))
