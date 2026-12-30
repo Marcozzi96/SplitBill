@@ -84,33 +84,42 @@ export function usePayments(page: number, filters?: PaymentsFilters) {
   })
 }
 
-// Rimborso: payer = utente autenticato. Il groupId va passato sempre se il debito
-// è di gruppo: senza groupId il backend salda solo i debiti personali.
+// Rimborso effettuato (payeeId) o ricevuto (payerId): il backend ricava
+// l'altro partecipante dall'utente autenticato. Il groupId va passato sempre
+// se il debito è di gruppo; senza groupId salda solo i debiti personali.
 // Il backend risponde 409 se l'importo supera il debito effettivo.
+type CreatePaymentInput = {
+  amount: number
+  groupId?: number
+  notes?: string
+} & (
+  | { payeeId: number; payerId?: never }
+  | { payerId: number; payeeId?: never }
+)
+
 export function useCreatePayment() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({
-      payeeId,
-      amount,
-      groupId,
-      notes,
-    }: {
-      payeeId: number
-      amount: number
-      groupId?: number
-      notes?: string
-    }) =>
-      (
+    mutationFn: async (input: CreatePaymentInput) => {
+      const { amount, groupId, notes } = input
+      const params = {
+        amount,
+        ...(groupId != null ? { groupId } : {}),
+        ...(notes ? { notes } : {}),
+      }
+      if ('payerId' in input && input.payerId != null) {
+        return (
+          await api.post<PaymentDTO>('/payments/received', null, {
+            params: { payerId: input.payerId, ...params },
+          })
+        ).data
+      }
+      return (
         await api.post<PaymentDTO>('/payments', null, {
-          params: {
-            payeeId,
-            amount,
-            ...(groupId != null ? { groupId } : {}),
-            ...(notes ? { notes } : {}),
-          },
+          params: { payeeId: input.payeeId, ...params },
         })
-      ).data,
+      ).data
+    },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: BALANCE_ROOT })
       queryClient.invalidateQueries({ queryKey: GROUPS_ROOT })

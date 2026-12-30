@@ -115,15 +115,17 @@ export function GroupSettlementList({
                   </>
                 )}
               </p>
-              {isCurrentDebtor && (
+              {(isCurrentDebtor || isCurrentCreditor) && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() =>
                     onPay({
-                      counterparty: settlement.creditor,
+                      counterparty: isCurrentDebtor
+                        ? settlement.creditor
+                        : settlement.debtor,
                       amount: settlement.amount,
-                      direction: 'DEBT',
+                      direction: isCurrentDebtor ? 'DEBT' : 'CREDIT',
                       groupId,
                       groupName,
                     })
@@ -152,7 +154,8 @@ function contextLabel(settlement: UserSettlementDTO): string {
 }
 
 // "Chi deve a chi" dal punto di vista dell'utente: DEBT = devi soldi alla
-// controparte (con azione di rimborso), CREDIT = la controparte deve a te.
+// controparte, CREDIT = la controparte deve a te. In entrambi i casi puoi
+// registrare il rimborso, effettuato nel primo caso e ricevuto nel secondo.
 // Condiviso tra HomePage (globale) e GroupDetailPage (nel gruppo).
 export function SettlementList({
   settlements,
@@ -255,18 +258,16 @@ export function SettlementList({
               </p>
               </div>
             </div>
-            {settlement.direction === 'DEBT' && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onPay(settlement)
-                }}
-              >
-                Rimborsa
-              </Button>
-            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation()
+                onPay(settlement)
+              }}
+            >
+              Rimborsa
+            </Button>
           </CardContent>
         </Card>
       ))}
@@ -407,6 +408,7 @@ function PaySettlementDialogContent({
   onOpenChange: (open: boolean) => void
 }) {
   const payMutation = useCreatePayment()
+  const isCredit = settlement.direction === 'CREDIT'
   const [amount, setAmount] = useState(
     (settlement.amount ?? 0).toFixed(2).replace('.', ','),
   )
@@ -421,21 +423,25 @@ function PaySettlementDialogContent({
       setError('Inserisci un importo valido (es. 42,50)')
       return
     }
-    const payeeId = settlement.counterparty?.userId
-    if (payeeId == null) {
+    const counterpartyId = settlement.counterparty?.userId
+    if (counterpartyId == null) {
       setError('Controparte non valida')
       return
     }
     payMutation.mutate(
       {
-        payeeId,
+        ...(isCredit
+          ? { payerId: counterpartyId }
+          : { payeeId: counterpartyId }),
         amount: amountCents / 100,
         groupId: settlement.groupId ?? undefined,
         notes: notes.trim() || undefined,
       },
       {
         onSuccess: () => {
-          toast.success('Rimborso registrato')
+          toast.success(
+            isCredit ? 'Rimborso ricevuto registrato' : 'Rimborso registrato',
+          )
           onOpenChange(false)
         },
         onError: (err) => setError(getApiErrorMessage(err)),
@@ -447,9 +453,14 @@ function PaySettlementDialogContent({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Rimborsa {settlement.counterparty?.username}</DialogTitle>
+          <DialogTitle>
+            {isCredit
+              ? `Registra rimborso da ${settlement.counterparty?.username}`
+              : `Rimborsa ${settlement.counterparty?.username}`}
+          </DialogTitle>
           <DialogDescription>
-            Debito {contextLabel(settlement)}: massimo {formatEuro(settlement.amount)}.
+            {isCredit ? 'Credito' : 'Debito'} {contextLabel(settlement)}: massimo{' '}
+            {formatEuro(settlement.amount)}.
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
