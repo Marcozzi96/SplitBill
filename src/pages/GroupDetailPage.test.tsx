@@ -691,7 +691,7 @@ describe('GroupDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'Rimborsa' })).toBeNull()
   })
 
-  it('usa "ti deve" quando l’utente autenticato è il creditore', async () => {
+  it('consente al creditore di registrare un rimborso ricevuto nel gruppo', async () => {
     mockApi({
       groupSettlements: [
         {
@@ -701,6 +701,7 @@ describe('GroupDetailPage', () => {
         },
       ],
     })
+    mockedPost.mockResolvedValue({ data: { paymentId: 9 } })
     renderDetail()
 
     fireEvent.click(await screen.findByRole('button', { name: 'Dettagli (1)' }))
@@ -712,7 +713,22 @@ describe('GroupDetailPage', () => {
             'luigi ti deve 14,26 €',
       ),
     ).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'Rimborsa' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Rimborsa' }))
+
+    expect(
+      await screen.findByText('Registra rimborso da luigi'),
+    ).toBeTruthy()
+    expect(screen.getByLabelText('Importo (€)')).toHaveProperty(
+      'value',
+      '14,26',
+    )
+    fireEvent.submit(document.querySelector('#paySettlementForm')!)
+
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith('/payments/received', null, {
+        params: { payerId: 2, amount: 14.26, groupId: 5 },
+      }),
+    )
   })
 
   it('consente al creditore di dimenticare il debito semplificato di un utente eliminato', async () => {

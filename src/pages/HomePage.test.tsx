@@ -38,7 +38,7 @@ const settlements = [
     groupId: null,
     groupName: null,
   },
-  // Credito: paolo deve a me — niente azione di rimborso.
+  // Credito: paolo deve a me — posso registrare un rimborso ricevuto.
   {
     counterparty: { userId: 4, username: 'paolo', email: 'paolo@example.com' },
     amount: 7.5,
@@ -144,8 +144,8 @@ describe('HomePage', () => {
     expect(byText('Devi 4,00 € a anna')).toBeTruthy()
     expect(byText('paolo ti deve 7,50 €')).toBeTruthy()
     expect(screen.getAllByText('personale')).toHaveLength(2)
-    // Rimborsa solo sui DEBT: luigi e anna, non paolo.
-    expect(screen.getAllByRole('button', { name: 'Rimborsa' })).toHaveLength(2)
+    // Rimborsa disponibile su debiti e crediti: luigi, anna e paolo.
+    expect(screen.getAllByRole('button', { name: 'Rimborsa' })).toHaveLength(3)
     // Nessuna richiesta di amicizia: niente box dedicato.
     expect(screen.queryByText(/richieste? di amicizia/)).toBeNull()
   })
@@ -216,6 +216,25 @@ describe('HomePage', () => {
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith('/payments', null, {
         params: { payeeId: 3, amount: 4 },
+      }),
+    )
+  })
+
+  it('registra un rimborso ricevuto da un credito personale', async () => {
+    mockedPost.mockResolvedValue({ data: { paymentId: 4 } })
+    renderPage()
+
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Rimborsa' }))[2])
+
+    expect(
+      await screen.findByRole('heading', { name: 'Registra rimborso da paolo' }),
+    ).toBeTruthy()
+    expect(screen.getByLabelText('Importo (€)')).toHaveProperty('value', '7,50')
+    fireEvent.submit(document.querySelector('[data-slot="dialog-content"] form')!)
+
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith('/payments/received', null, {
+        params: { payerId: 4, amount: 7.5 },
       }),
     )
   })
